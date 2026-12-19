@@ -12,7 +12,10 @@ class LocalEnvFileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             env_path = Path(directory) / ".env"
             env_path.write_text(
-                "GEMINI_API_KEY=file-key\nYOUTUBE_API_KEY='youtube=key'\n",
+                "GEMINI_API_KEY=file-key\n"
+                "YOUTUBE_API_KEY='youtube=key'\n"
+                "OPENAI_API_KEY=openai-key\n"
+                "ANTHROPIC_API_KEY=anthropic-key\n",
                 encoding="utf-8",
             )
             with patch.dict(os.environ, {"GEMINI_API_KEY": "shell-key"}, clear=True):
@@ -20,6 +23,8 @@ class LocalEnvFileTests(unittest.TestCase):
 
                 self.assertEqual(os.environ["GEMINI_API_KEY"], "shell-key")
                 self.assertEqual(os.environ["YOUTUBE_API_KEY"], "youtube=key")
+                self.assertEqual(os.environ["OPENAI_API_KEY"], "openai-key")
+                self.assertEqual(os.environ["ANTHROPIC_API_KEY"], "anthropic-key")
 
     def test_rejects_unsupported_settings(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -83,6 +88,81 @@ class YouTubeChannelDataTests(unittest.TestCase):
     def test_rejects_non_youtube_channel_url(self):
         with self.assertRaises(ValueError):
             ai_server.youtube_handle_from_url("https://example.com/@channel")
+
+
+class AIProviderTests(unittest.TestCase):
+    def test_openai_responses_api_receives_instructions_and_extracts_text(self):
+        messages = [
+            {"role": "system", "content": "System prompt"},
+            {"role": "user", "content": "Hello"},
+        ]
+        response_data = {
+            "output": [
+                {"type": "reasoning", "summary": []},
+                {
+                    "type": "message",
+                    "content": [
+                        {"type": "output_text", "text": "First part"},
+                        {"type": "output_text", "text": "Second part"},
+                    ],
+                },
+            ]
+        }
+        with patch("ai_server.provider_api_post", return_value=response_data) as api_post:
+            reply = ai_server.openai_chat_completion(messages, "test-key")
+
+        payload = api_post.call_args.args[2]
+        self.assertEqual(payload["instructions"], "System prompt")
+        self.assertEqual(payload["input"], [{"role": "user", "content": "Hello"}])
+        self.assertEqual(reply, "First part\nSecond part")
+
+    def test_anthropic_messages_api_receives_system_separately(self):
+        messages = [
+            {"role": "system", "content": "System prompt"},
+            {"role": "user", "content": "Hello"},
+        ]
+        with patch(
+            "ai_server.provider_api_post",
+            return_value={"content": [{"type": "text", "text": "Claude reply"}]},
+        ) as api_post:
+            reply = ai_server.anthropic_chat_completion(messages, "test-key")
+
+        payload = api_post.call_args.args[2]
+        self.assertEqual(payload["system"], "System prompt")
+        self.assertEqual(payload["messages"], [{"role": "user", "content": "Hello"}])
+        self.assertEqual(reply, "Claude reply")
+
+    def test_compare_reports_missing_provider_keys_without_sending_requests(self):
+        with patch.dict(os.environ, {}, clear=True):
+            responses = ai_server.compare_provider_responses([
+                {"role": "system", "content": "System prompt"},
+                {"role": "user", "content": "Hello"},
+            ])
+
+        self.assertEqual([item["provider"] for item in responses], ["gemini", "chatgpt", "claude"])
+        self.assertTrue(all("error" in item for item in responses))
+
+    def test_compare_keeps_successful_provider_results_when_another_provider_fails(self):
+        messages = [{"role": "user", "content": "Hello"}]
+        with patch.dict(
+            os.environ,
+            {
+                "GEMINI_API_KEY": "gemini-test",
+                "OPENAI_API_KEY": "openai-test",
+                "ANTHROPIC_API_KEY": "anthropic-test",
+            },
+            clear=True,
+        ):
+            with (
+                patch("ai_server.gemini_chat_completion", return_value="Gemini reply"),
+                patch("ai_server.openai_chat_completion", side_effect=ai_server.AIProviderError("OpenAI unavailable")),
+                patch("ai_server.anthropic_chat_completion", return_value="Claude reply"),
+            ):
+                responses = ai_server.compare_provider_responses(messages)
+
+        self.assertEqual(responses[0]["reply"], "Gemini reply")
+        self.assertEqual(responses[1]["error"], "OpenAI unavailable")
+        self.assertEqual(responses[2]["reply"], "Claude reply")
 
 
 if __name__ == "__main__":
