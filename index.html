@@ -1192,6 +1192,7 @@
         <a href="#videos">المقاطع</a>
         <a href="#youtube-analyzer">محلل القناة</a>
         <a href="#ai-assistant">تطوير القناة</a>
+        <a href="#capcut-editor">محرر الفيديو</a>
         <a href="#video-studio">استوديو الفيديو</a>
         <a href="#schedule">مواعيد النشر</a>
         <a href="#links">روابط القناة</a>
@@ -1366,6 +1367,23 @@
       <div id="linksRow" class="channels-row"></div>
     </section>
 
+    <section id="capcut-editor" class="container section-block">
+      <div class="section-header">
+        <div>
+          <h2>محرر الفيديو</h2>
+          <p class="video-studio-description">أضف الفيديو والصوت والنصوص، وعاينها واضبط أبعاد العرض والفلاتر.</p>
+        </div>
+        <a href="capcut-editor.html" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">فتح المحرر مستقلاً</a>
+      </div>
+      <iframe
+        id="capcutEditorFrame"
+        class="video-studio-frame"
+        src="capcut-editor.html"
+        title="محرر الفيديو"
+        loading="lazy"
+      ></iframe>
+    </section>
+
     <section id="video-studio" class="container section-block">
       <div class="section-header">
         <div>
@@ -1460,6 +1478,7 @@
   <script>
     const videoStudioFrame = document.getElementById("videoStudioFrame");
     const youtubeAnalyzerFrame = document.getElementById("youtubeAnalyzerFrame");
+    const capcutEditorFrame = document.getElementById("capcutEditorFrame");
 
     function resizeVideoStudioFrame() {
       const frameDocument = videoStudioFrame.contentDocument;
@@ -1489,6 +1508,15 @@
       if (frameDocument.body) observer.observe(frameDocument.body);
     });
     window.addEventListener("resize", resizeYoutubeAnalyzerFrame);
+
+    function resizeCapcutEditorFrame() {
+      const frameDocument = capcutEditorFrame.contentDocument;
+      if (!frameDocument) return;
+      capcutEditorFrame.style.height = `${Math.max(720, frameDocument.documentElement.scrollHeight)}px`;
+    }
+
+    capcutEditorFrame.addEventListener("load", resizeCapcutEditorFrame);
+    window.addEventListener("resize", resizeCapcutEditorFrame);
   </script>
 
   <script>
