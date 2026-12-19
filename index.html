@@ -960,6 +960,38 @@
       line-height: 1.7;
     }
 
+    .ai-comparison {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+      gap: 10px;
+    }
+
+    .ai-provider-card {
+      min-width: 0;
+      padding: 13px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-card);
+      overflow-wrap: anywhere;
+    }
+
+    .ai-provider-card.error {
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .ai-provider-card strong {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+
+    .ai-provider-card p {
+      white-space: pre-wrap;
+      line-height: 1.7;
+    }
+
     .ai-chat-form {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -1045,6 +1077,15 @@
       display: block;
       width: 100%;
       min-height: 900px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--bg-main);
+    }
+
+    .voice-text-converter-frame {
+      display: block;
+      width: 100%;
+      min-height: 820px;
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       background: var(--bg-main);
@@ -1192,6 +1233,7 @@
         <a href="#videos">المقاطع</a>
         <a href="#youtube-analyzer">محلل القناة</a>
         <a href="#ai-assistant">تطوير القناة</a>
+        <a href="#voice-text-converter">الصوت والنص</a>
         <a href="#capcut-editor">محرر الفيديو</a>
         <a href="#video-studio">استوديو الفيديو</a>
         <a href="#schedule">مواعيد النشر</a>
@@ -1326,7 +1368,7 @@
         <button id="aiClearBtn" type="button" class="btn btn-secondary ai-clear-btn">مسح المحادثة</button>
       </div>
       <div class="ai-assistant-card">
-        <p class="ai-owner-note">زر التحليل يجلب البيانات العامة للقناة وأحدث المقاطع من YouTube ثم يطلب من Gemini تحليلها. لا يقرأ إحصاءات YouTube Studio الخاصة مثل CTR أو الاحتفاظ.</p>
+        <p class="ai-owner-note">تُرسل رسالتك وسياق القناة إلى كل مزود مهيأ من Gemini وChatGPT وClaude للمقارنة، ويتطلب كل مزود مفتاحاً مستقلاً وقد تُحتسب رسوم منفصلة. المفاتيح محفوظة على الخادم ولا تصل إلى المتصفح. زر تحليل القناة يستخدم Gemini وبيانات YouTube العامة فقط، ولا يقرأ إحصاءات YouTube Studio الخاصة مثل CTR أو الاحتفاظ.</p>
         <div class="ai-analysis-action">
           <button id="analyzeChannelBtn" type="button" class="btn btn-primary ai-analysis-btn">حلّل بيانات قناتي الآن</button>
           <p id="channelAnalysisStatus" class="ai-status" role="status" aria-live="polite"></p>
@@ -1351,6 +1393,24 @@
         <p id="aiStatus" class="ai-status" role="status" aria-live="polite"></p>
         <p class="ai-disclaimer">التوصيات إرشادية وتعتمد على البيانات العامة التي يجلبها الموقع أو تضيفها؛ لا يطّلع المساعد على إحصاءات YouTube Studio الخاصة أو الخوارزمية الداخلية، ولا يضمن المشاهدات أو النمو.</p>
       </div>
+    </section>
+
+    <section id="voice-text-converter" class="container section-block">
+      <div class="section-header">
+        <div>
+          <h2>محوّل الصوت والنص</h2>
+          <p class="video-studio-description">حوّل النص إلى كلام، أو استخدم الميكروفون لتحويل الكلام إلى نص. قد يتطلب التعرف على الكلام إذن الميكروفون ومتصفحاً داعماً.</p>
+        </div>
+        <a href="voice-text-converter.html" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">فتح الأداة مستقلة</a>
+      </div>
+      <iframe
+        id="voiceTextConverterFrame"
+        class="voice-text-converter-frame"
+        src="voice-text-converter.html"
+        title="محوّل الصوت والنص"
+        allow="microphone"
+        loading="lazy"
+      ></iframe>
     </section>
 
     <section id="schedule" class="container section-block">
@@ -2164,6 +2224,37 @@
         aiMessages.scrollTop = aiMessages.scrollHeight;
       }
 
+      function addAiComparison(responses) {
+        const providerNames = {
+          gemini: "Gemini",
+          chatgpt: "ChatGPT",
+          claude: "Claude"
+        };
+        const comparison = document.createElement("div");
+        comparison.className = "ai-comparison";
+        comparison.setAttribute("aria-label", "مقارنة ردود مزودي الذكاء الاصطناعي");
+
+        responses.forEach((result) => {
+          if (!result || typeof result !== "object") return;
+          const card = document.createElement("article");
+          const failed = typeof result.error === "string";
+          card.className = `ai-provider-card${failed ? " error" : ""}`;
+
+          const heading = document.createElement("strong");
+          heading.textContent = providerNames[result.provider] || "مزود الذكاء الاصطناعي";
+          const reply = document.createElement("p");
+          reply.textContent = failed
+            ? result.error
+            : typeof result.reply === "string" ? result.reply : "لم يُرجع المزود إجابة صالحة.";
+
+          card.append(heading, reply);
+          comparison.appendChild(card);
+        });
+
+        aiMessages.appendChild(comparison);
+        aiMessages.scrollTop = aiMessages.scrollHeight;
+      }
+
       function setAiStatus(message, isError = false) {
         aiStatus.textContent = message;
         aiStatus.classList.toggle("error", isError);
@@ -2183,13 +2274,17 @@
         fetch("/api/health")
           .then(async (response) => {
             const health = await response.json();
-            if (!response.ok || !health.configured) {
-              aiServiceStatus = "خدمة Gemini غير مُهيأة بعد. شغّل الخادم واضبط GEMINI_API_KEY.";
-              aiServiceStatusIsError = true;
-            } else {
-              aiServiceStatus = `المساعد متصل بنموذج ${health.model}.`;
-              aiServiceStatusIsError = false;
-            }
+            const providers = [
+              ["Gemini", health.configured],
+              ["ChatGPT", health.openaiConfigured],
+              ["Claude", health.anthropicConfigured]
+            ];
+            const configured = providers.filter(([, isConfigured]) => isConfigured).map(([name]) => name);
+            const missing = providers.filter(([, isConfigured]) => !isConfigured).map(([name]) => name);
+            aiServiceStatus = configured.length
+              ? `المزودون المهيأون: ${configured.join("، ")}.${missing.length ? ` المفاتيح الناقصة: ${missing.join("، ")}.` : ""}`
+              : "لم يتم إعداد مفاتيح Gemini أو OpenAI أو Anthropic على الخادم.";
+            aiServiceStatusIsError = !response.ok || configured.length === 0 || missing.length > 0;
             setAiStatus(aiServiceStatus, aiServiceStatusIsError);
             if (!health.youtubeConfigured) {
               channelAnalysisStatus.textContent = "تحليل القناة يتطلب إعداد YOUTUBE_API_KEY على الخادم.";
@@ -2257,8 +2352,8 @@
         aiInput.value = "";
         aiSendBtn.disabled = true;
         aiClearBtn.disabled = true;
-        aiSendBtn.textContent = "يفكر...";
-        setAiStatus("جارٍ تحليل سؤالك وبيانات القناة...");
+        aiSendBtn.textContent = "يقارن...";
+        setAiStatus("جارٍ إرسال السؤال للمزودين الثلاثة...");
 
         const requestMessages = [...aiConversation, { role: "user", content }].slice(-12);
         try {
@@ -2268,16 +2363,29 @@
             body: JSON.stringify({ messages: requestMessages, channel: CHANNEL_DATA })
           });
           const result = await response.json().catch(() => null);
-          if (!response.ok) {
-            throw new Error(result && result.error ? result.error : "تعذر الوصول إلى خدمة الذكاء الاصطناعي.");
-          }
-          if (!result || typeof result.reply !== "string" || !result.reply.trim()) {
-            throw new Error("لم تُرجع خدمة الذكاء الاصطناعي إجابة صالحة.");
+          if (!result || !Array.isArray(result.responses) || result.responses.length === 0) {
+            throw new Error(result && result.error ? result.error : "لم تُرجع خدمة المقارنة نتائج صالحة.");
           }
 
-          aiConversation = [...requestMessages, { role: "assistant", content: result.reply }].slice(-12);
-          addAiMessage("assistant", result.reply);
-          setAiStatus(aiServiceStatus, aiServiceStatusIsError);
+          addAiComparison(result.responses);
+          const successfulResponses = result.responses.filter(
+            (item) => item && typeof item.reply === "string" && item.reply.trim()
+          );
+          if (successfulResponses.length === 0) {
+            setAiStatus(result.error || "لم ينجح أي مزود في الإجابة. راجع رسائل كل مزود أعلاه.", true);
+          } else {
+            const combinedReply = successfulResponses
+              .map((item) => `${item.provider}: ${item.reply}`)
+              .join("\n\n");
+            aiConversation = [...requestMessages, { role: "assistant", content: combinedReply }].slice(-12);
+            const failedCount = result.responses.length - successfulResponses.length;
+            setAiStatus(
+              failedCount
+                ? `وصلت ${successfulResponses.length} إجابات؛ تعذر الحصول على ${failedCount} من المزودين.`
+                : "وصلت إجابات المزودين الثلاثة.",
+              failedCount > 0
+            );
+          }
         } catch (error) {
           const errorMessage = getAssistantErrorMessage(error, "تعذر إكمال الطلب.");
           addAiMessage("assistant", `تعذّر الحصول على رد من المساعد: ${errorMessage}`);
