@@ -1,4 +1,5 @@
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 import getpass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -17,7 +18,11 @@ ROOT = Path(__file__).resolve().parent
 LOCAL_ENV_VARIABLES = {
     "GEMINI_API_KEY",
     "YOUTUBE_API_KEY",
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
     "GEMINI_MODEL",
+    "OPENAI_MODEL",
+    "ANTHROPIC_MODEL",
     "APP_HOST",
     "APP_PORT",
 }
@@ -54,8 +59,12 @@ def load_local_env_file(env_path):
 
 load_local_env_file(ROOT / ".env")
 GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+OPENAI_ENDPOINT = "https://api.openai.com/v1/responses"
+ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1/messages"
 YOUTUBE_API_ENDPOINT = "https://www.googleapis.com/youtube/v3"
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen").strip() or "gemini-4-hydrogen"
+OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-6.2-sol").strip() or "gpt-6.2-sol"
+ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5").strip() or "claude-sonnet-5-5"
 MAX_REQUEST_BYTES = 64 * 1024
 MAX_MESSAGE_LENGTH = 4000
 MAX_MESSAGES = 12
@@ -96,6 +105,10 @@ class YouTubeAPIError(Exception):
 
 
 class GeminiAPIError(Exception):
+    pass
+
+
+class AIProviderError(Exception):
     pass
 
 
@@ -249,6 +262,147 @@ def gemini_chat_completion(messages, api_key):
     return reply.strip()
 
 
+def provider_api_post(provider, endpoint, payload, headers):
+    request = Request(
+        endpoint,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json", **headers},
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=60) as response:
+            data = json.loads(response.read(2_000_000).decode("utf-8"))
+    except HTTPError as error:
+        raise AIProviderError(
+            f"رفض {provider} الطلب (HTTP {error.code}). تحقق من المفتاح واسم النموذج."
+        ) from error
+    except (URLError, TimeoutError) as error:
+        raise AIProviderError(f"تعذر الاتصال بـ {provider}. تحقق من الشبكة وحاول مجدداً.") from error
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise AIProviderError(f"أعاد {provider} استجابة غير قابلة للقراءة.") from error
+    if not isinstance(data, dict):
+        raise AIProviderError(f"أعاد {provider} استجابة غير صالحة.")
+    return data
+
+
+def openai_chat_completion(messages, api_key):
+    system_prompt = next(
+        (message["content"] for message in messages if message["role"] == "system"),
+        "",
+    )
+    conversation = [
+        {"role": message["role"], "content": message["content"]}
+        for message in messages
+        if message["role"] != "system"
+    ]
+    data = provider_api_post(
+        "OpenAI",
+        OPENAI_ENDPOINT,
+        {
+            "model": OPENAI_MODEL,
+            "instructions": system_prompt,
+            "input": conversation,
+            "max_output_tokens": 2048,
+        },
+        {"Authorization": f"Bearer {api_key}"},
+    )
+    reply_parts = []
+    output = data.get("output")
+    if isinstance(output, list):
+        for item in output:
+            if not isinstance(item, dict) or item.get("type") != "message":
+                continue
+            content = item.get("content")
+            if not isinstance(content, list):
+                continue
+            reply_parts.extend(
+                block["text"]
+                for block in content
+                if isinstance(block, dict)
+                and block.get("type") == "output_text"
+                and isinstance(block.get("text"), str)
+            )
+    reply = "\n".join(reply_parts)
+    if not reply.strip():
+        raise AIProviderError("لم يُرجع OpenAI إجابة نصية صالحة.")
+    return reply.strip()
+
+
+def anthropic_chat_completion(messages, api_key):
+    system_prompt = next(
+        (message["content"] for message in messages if message["role"] == "system"),
+        "",
+    )
+    conversation = [
+        {"role": message["role"], "content": message["content"]}
+        for message in messages
+        if message["role"] != "system"
+    ]
+    data = provider_api_post(
+        "Claude",
+        ANTHROPIC_ENDPOINT,
+        {
+            "model": ANTHROPIC_MODEL,
+            "max_tokens": 2048,
+            "system": system_prompt,
+            "messages": conversation,
+        },
+        {"x-api-key": api_key, "anthropic-version": "2023-06-01"},
+    )
+    content = data.get("content")
+    reply = "\n".join(
+        block["text"]
+        for block in content
+        if isinstance(block, dict)
+        and block.get("type") == "text"
+        and isinstance(block.get("text"), str)
+    ) if isinstance(content, list) else ""
+    if not reply.strip():
+        raise AIProviderError("لم يُرجع Claude إجابة نصية صالحة.")
+    return reply.strip()
+
+
+def request_provider_response(provider, messages):
+    configurations = {
+        "gemini": (
+            "Gemini",
+            "GEMINI_API_KEY",
+            lambda key: gemini_chat_completion(messages, key),
+        ),
+        "chatgpt": (
+            "ChatGPT",
+            "OPENAI_API_KEY",
+            lambda key: openai_chat_completion(messages, key),
+        ),
+        "claude": (
+            "Claude",
+            "ANTHROPIC_API_KEY",
+            lambda key: anthropic_chat_completion(messages, key),
+        ),
+    }
+    label, key_name, complete = configurations[provider]
+    api_key = os.environ.get(key_name, "").strip()
+    if not api_key:
+        return {
+            "provider": provider,
+            "error": f"لم يتم إعداد {key_name} على الخادم.",
+        }
+    try:
+        return {"provider": provider, "reply": complete(api_key)}
+    except (AIProviderError, GeminiAPIError) as error:
+        return {"provider": provider, "error": str(error)}
+
+
+def compare_provider_responses(messages):
+    providers = ("gemini", "chatgpt", "claude")
+    with ThreadPoolExecutor(max_workers=len(providers)) as executor:
+        futures = {
+            provider: executor.submit(request_provider_response, provider, messages)
+            for provider in providers
+        }
+        return [futures[provider].result() for provider in providers]
+
+
 def build_channel_context(channel):
     stats = channel.get("stats") if isinstance(channel.get("stats"), dict) else {}
     videos = channel.get("videos") if isinstance(channel.get("videos"), list) else []
@@ -363,7 +517,11 @@ class ChannelAIHandler(BaseHTTPRequestHandler):
                 {
                     "configured": bool(os.environ.get("GEMINI_API_KEY", "").strip()),
                     "youtubeConfigured": bool(os.environ.get("YOUTUBE_API_KEY", "").strip()),
+                    "openaiConfigured": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
+                    "anthropicConfigured": bool(os.environ.get("ANTHROPIC_API_KEY", "").strip()),
                     "model": GEMINI_MODEL,
+                    "openaiModel": OPENAI_MODEL,
+                    "anthropicModel": ANTHROPIC_MODEL,
                 },
             )
         elif path in ("/", "/index.html"):
@@ -372,6 +530,10 @@ class ChannelAIHandler(BaseHTTPRequestHandler):
             self.serve_page("video-studio.html")
         elif path == "/youtube-analyzer.html":
             self.serve_page("youtube-analyzer.html")
+        elif path == "/capcut-editor.html":
+            self.serve_page("capcut-editor.html")
+        elif path == "/voice-text-converter.html":
+            self.serve_page("voice-text-converter.html")
         else:
             self.send_json(404, {"error": "المسار المطلوب غير موجود."})
 
@@ -396,14 +558,6 @@ class ChannelAIHandler(BaseHTTPRequestHandler):
             self.chat(payload)
 
     def chat(self, payload):
-        api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-        if not api_key:
-            self.send_json(
-                503,
-                {"error": "مفتاح Gemini غير مضبوط على الخادم. اضبط GEMINI_API_KEY ثم أعد تشغيله."},
-            )
-            return
-
         messages = payload.get("messages")
         channel = payload.get("channel")
         if not isinstance(messages, list) or not 1 <= len(messages) <= MAX_MESSAGES:
@@ -453,13 +607,18 @@ class ChannelAIHandler(BaseHTTPRequestHandler):
             f"{channel_json}"
         )
         api_messages = [{"role": "system", "content": system_prompt}, *clean_messages]
-        try:
-            reply = gemini_chat_completion(api_messages, api_key)
-        except GeminiAPIError as error:
-            self.log_error("Gemini chat request failed: %s", error)
-            self.send_json(502, {"error": str(error)})
+        responses = compare_provider_responses(api_messages)
+        successful_responses = [item for item in responses if "reply" in item]
+        for item in responses:
+            if "error" in item and not item["error"].startswith("لم يتم إعداد "):
+                self.log_error("%s chat request failed: %s", item["provider"], item["error"])
+        if not successful_responses:
+            self.send_json(
+                502,
+                {"error": "تعذّر الحصول على رد من أي مزود. تحقق من المفاتيح وإعدادات النماذج.", "responses": responses},
+            )
             return
-        self.send_json(200, {"reply": reply})
+        self.send_json(200, {"responses": responses})
 
     def analyze_channel(self, payload):
         channel_url = payload.get("channelUrl")
