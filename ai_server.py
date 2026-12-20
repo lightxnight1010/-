@@ -122,7 +122,7 @@ long_video_manager_lock = threading.Lock()
 
 
 def prompt_for_api_keys():
-    if not sys.stdin.isatty():
+    if not sys.stdin.isatty() or os.environ.get("PORT", "").strip():
         return
 
     for variable, label in (
@@ -905,8 +905,9 @@ class ChannelAIHandler(BaseHTTPRequestHandler):
 def main():
     prompt_for_api_keys()
     get_long_video_manager()
-    host = os.environ.get("APP_HOST", "0.0.0.0")
-    port = int(os.environ.get("APP_PORT", os.environ.get("PORT", "4173")))
+    render_port = os.environ.get("PORT", "").strip()
+    host = "0.0.0.0" if render_port else os.environ.get("APP_HOST", "0.0.0.0")
+    port = int(render_port or os.environ.get("APP_PORT", "4173"))
     server = ThreadingHTTPServer((host, port), ChannelAIHandler)
     server.daemon_threads = True
     if host == "0.0.0.0":
