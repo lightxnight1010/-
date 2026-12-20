@@ -123,26 +123,148 @@
 
   const linksGrid = document.getElementById("linksGrid");
   if (!linksGrid) return;
-  for (const item of window.CHANNEL_DATA.links) {
-    let url;
+  const linksStorageKey = "channel-site-extra-links";
+  const linksStatus = document.getElementById("linksStatus");
+  const linkEditor = document.getElementById("linkEditor");
+  const toggleLinkForm = document.getElementById("toggleLinkForm");
+  const linkForm = document.getElementById("linkForm");
+  const linkLabel = document.getElementById("linkLabel");
+  const linkUrl = document.getElementById("linkUrl");
+
+  function setLinksStatus(message, isError = false) {
+    linksStatus.textContent = message;
+    linksStatus.classList.toggle("error", isError);
+  }
+
+  function safeLinkUrl(value) {
     try {
-      url = new URL(item.url);
+      const url = new URL(value.trim());
+      return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password
+        ? url.href
+        : "";
     } catch {
-      continue;
+      return "";
     }
-    if (!["http:", "https:"].includes(url.protocol)) continue;
-    const link = document.createElement("a");
-    link.className = "page-link-card";
-    link.href = url.href;
+  }
+
+  function loadExtraLinks() {
+    try {
+      const stored = localStorage.getItem(linksStorageKey);
+      if (stored === null) return [];
+      const parsed = JSON.parse(stored);
+      if (!Array.isArray(parsed)) throw new Error("صيغة الروابط المحفوظة غير صالحة.");
+      return parsed.map((item, index) => {
+        const url = safeLinkUrl(typeof item?.url === "string" ? item.url : "");
+        if (
+          !item
+          || typeof item.id !== "string"
+          || typeof item.label !== "string"
+          || !item.label.trim()
+          || !url
+        ) {
+          throw new Error(`بيانات الرابط رقم ${index + 1} غير صالحة.`);
+        }
+        return { id: item.id, label: item.label.trim(), url };
+      });
+    } catch (error) {
+      setLinksStatus(`تعذر تحميل الروابط المحفوظة: ${error.message}`, true);
+      return [];
+    }
+  }
+
+  let extraLinks = loadExtraLinks();
+
+  function makeLinkCard(item, removable = false) {
+    const card = document.createElement(removable ? "div" : "a");
+    card.className = "page-link-card";
+    const link = removable ? document.createElement("a") : card;
+    if (removable) link.className = "page-link-label";
+    link.href = item.url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.textContent = item.label;
-    linksGrid.appendChild(link);
+
+    if (removable) {
+      const removeButton = document.createElement("button");
+      removeButton.className = "page-link-remove";
+      removeButton.type = "button";
+      removeButton.textContent = "حذف";
+      removeButton.setAttribute("aria-label", `حذف الرابط ${item.label}`);
+      removeButton.addEventListener("click", () => {
+        const nextLinks = extraLinks.filter((entry) => entry.id !== item.id);
+        try {
+          localStorage.setItem(linksStorageKey, JSON.stringify(nextLinks));
+          extraLinks = nextLinks;
+          renderLinks();
+          setLinksStatus("تم حذف الرابط.");
+        } catch (error) {
+          setLinksStatus(`تعذر حذف الرابط: ${error.message}`, true);
+        }
+      });
+      card.append(link, removeButton);
+    }
+    return card;
   }
-  if (linksGrid.childElementCount === 0) {
-    const empty = document.createElement("div");
-    empty.className = "page-empty";
-    empty.textContent = "لا توجد روابط مضافة حالياً.";
-    linksGrid.appendChild(empty);
+
+  function renderLinks() {
+    const officialLinks = window.CHANNEL_DATA.links
+      .map((item) => {
+        const url = safeLinkUrl(item.url);
+        return url && typeof item.label === "string" ? { label: item.label, url } : null;
+      })
+      .filter(Boolean);
+    const cards = [
+      ...officialLinks.map((item) => makeLinkCard(item)),
+      ...extraLinks.map((item) => makeLinkCard(item, true))
+    ];
+    if (cards.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "page-empty";
+      empty.textContent = "لا توجد روابط مضافة حالياً.";
+      cards.push(empty);
+    }
+    linksGrid.replaceChildren(...cards);
   }
+
+  toggleLinkForm.addEventListener("click", () => {
+    linkEditor.hidden = !linkEditor.hidden;
+    toggleLinkForm.setAttribute("aria-expanded", String(!linkEditor.hidden));
+    if (!linkEditor.hidden) linkLabel.focus();
+  });
+
+  document.getElementById("cancelLinkForm").addEventListener("click", () => {
+    linkForm.reset();
+    linkEditor.hidden = true;
+    toggleLinkForm.setAttribute("aria-expanded", "false");
+    toggleLinkForm.focus();
+  });
+
+  linkForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const label = linkLabel.value.trim();
+    const url = safeLinkUrl(linkUrl.value);
+    if (!label || !url) {
+      setLinksStatus("أدخل اسم الرابط وعنواناً يبدأ بـ https:// أو http://.", true);
+      return;
+    }
+
+    const nextLinks = [
+      ...extraLinks,
+      { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, label, url }
+    ];
+    try {
+      localStorage.setItem(linksStorageKey, JSON.stringify(nextLinks));
+      extraLinks = nextLinks;
+      renderLinks();
+      linkForm.reset();
+      linkEditor.hidden = true;
+      toggleLinkForm.setAttribute("aria-expanded", "false");
+      toggleLinkForm.focus();
+      setLinksStatus("تمت إضافة الرابط وحفظه في هذا المتصفح.");
+    } catch (error) {
+      setLinksStatus(`تعذر حفظ الرابط: ${error.message}`, true);
+    }
+  });
+
+  renderLinks();
 })();
