@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محلل اليوتيوب الذكي | استوديو تحليل الخوارزميات</title>
+    
+    <!-- الخطوط الاحترافية -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"IBM Plex Sans Arabic"', 'sans-serif'],
+                    },
+                    colors: {
+                        studio: {
+                            950: '#09090b',
+                            900: '#111114',
+                            850: '#18181b',
+                            800: '#27272a',
+                            700: '#3f3f46',
+                            accent: '#ef4444',
+                            accentHover: '#dc2626',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js للمخططات البيانية -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Lucide Icons للأيقونات الهندسية الاحترافية -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'IBM Plex Sans Arabic', sans-serif;
+            overflow-x: hidden;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+        
+        /* تخصيص شريط التمرير */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .dark ::-webkit-scrollbar-track {
+            background: #111114;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 4px;
+        }
+        .dark ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f4f4f5;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d4d4d8;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a1a1aa;
+        }
+
+        .glass-panel {
+            backdrop-filter: blur(12px);
+            transition: background-color 0.25s ease, border-color 0.25s ease;
+        }
+        html:not(.dark) .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(228, 228, 231, 0.9);
+        }
+        html.dark .glass-panel {
+            background: rgba(24, 24, 27, 0.72);
+            border: 1px solid rgba(63, 63, 70, 0.4);
+        }
+
+        .loader-spin {
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
+  <link rel="stylesheet" href="site-navigation.css">
+  <script defer src="site-navigation.js"></script>
+</head>
+<body class="min-h-screen flex flex-col antialiased bg-zinc-50 text-zinc-900 dark:bg-studio-950 dark:text-zinc-100 selection:bg-red-500/30 selection:text-red-700 dark:selection:text-red-200">
+
+    <!-- الشريط العلوي -->
+    <header class="sticky top-0 z-50 glass-panel border-b border-zinc-200 dark:border-studio-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-studio-accent flex items-center justify-center shadow-lg shadow-red-900/20">
+                    <i data-lucide="bar-chart-3" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-semibold tracking-tight text-zinc-900 dark:text-white">محلل اليوتيوب الذكي</h1>
+                    <p class="text-[11px] text-zinc-500 dark:text-zinc-400">منصة دراسة الخوارزميات وتطوير المحتوى</p>
+                </div>
+            </div>
+
+            <nav class="flex items-center gap-2">
+                <button id="btn-tab-analyzer" class="px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-zinc-200/80 dark:bg-studio-800 text-zinc-900 dark:text-white border border-zinc-300 dark:border-studio-700/60 flex items-center gap-2">
+                    <i data-lucide="cpu" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">لوحة التحليل</span>
+                </button>
+                <button id="btn-tab-saved" class="px-4 py-2 rounded-lg text-sm font-medium transition-colors text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-studio-850 flex items-center gap-2">
+                    <i data-lucide="bookmark" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">الأفكار المحفوظة</span>
+                    <span id="saved-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-zinc-200 dark:bg-studio-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-studio-700">0</span>
+                </button>
+
+                <!-- زر فتح نافذة مشاركة الموقع -->
+                <button id="btn-open-share" type="button" title="مشاركة الموقع"
+                    class="p-2 sm:px-3 sm:py-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white bg-zinc-200/60 dark:bg-studio-850 hover:bg-zinc-300/70 dark:hover:bg-studio-800 border border-zinc-300/80 dark:border-studio-700/60 transition-colors cursor-pointer flex items-center gap-1.5 text-sm font-medium">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">مشاركة</span>
+                </button>
+                
+                <!-- زر تبديل المظهر (الداكن / الفاتح) -->
+                <button id="btn-theme-toggle" type="button" title="تغيير المظهر"
+                    class="p-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white bg-zinc-200/60 dark:bg-studio-850 hover:bg-zinc-300/70 dark:hover:bg-studio-800 border border-zinc-300/80 dark:border-studio-700/60 transition-colors cursor-pointer">
+                    <i id="theme-icon" data-lucide="sun" class="w-4 h-4"></i>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- تبويب لوحة التحليل -->
+        <section id="view-analyzer" class="space-y-8">
+            
+            <!-- نموذج إدخال بيانات القناة -->
+            <div class="glass-panel rounded-xl p-6 sm:p-8 shadow-sm dark:shadow-2xl">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-studio-800">
+                    <div>
+                        <h2 class="text-lg font-semibold text-zinc-900 dark:text-white">إعدادات ومعطيات القناة</h2>
+                        <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">أدخل اسم القناة ومؤشرات الأداء للحصول على تشخيص وأفكار محتوى مقترحة.</p>
+                    </div>
+                    <button id="btn-fill-sample" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium bg-zinc-100 hover:bg-zinc-200 dark:bg-studio-800 dark:hover:bg-studio-700 text-zinc-800 dark:text-zinc-200 border border-zinc-300 dark:border-studio-700 transition-colors">
+                        <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                        <span>تعبئة بيانات نموذجية</span>
+                    </button>
+                </div>
+
+                <form id="channel-form" class="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div>
+                        <label for="channel-name" class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2">اسم أو رابط القناة</label>
+                        <input id="channel-name" type="text" required placeholder="مثال: قناة التقنية المتقدمة"
+                            class="w-full px-4 py-2.5 rounded-lg bg-white dark:bg-studio-950 border border-zinc-300 dark:border-studio-800 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-600 focus:outline-none focus:border-studio-accent focus:ring-1 focus:ring-studio-accent transition-colors">
+                    </div>
+
+                    <div>
+                        <label for="channel-ctr" class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2">معدل النقر إلى الظهور CTR (%)</label>
+                        <input id="channel-ctr" type="number" step="0.1" min="0.1" max="100" required placeholder="6.4"
+                            class="w-full px-4 py-2.5 rounded-lg bg-white dark:bg-studio-950 border border-zinc-300 dark:border-studio-800 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-600 focus:outline-none focus:border-studio-accent focus:ring-1 focus:ring-studio-accent transition-colors">
+                    </div>
+
+                    <div>
+                        <label for="channel-avd" class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2">متوسط الاحتفاظ بالجمهور (%)</label>
+                        <input id="channel-avd" type="number" step="0.1" min="1" max="100" required placeholder="42.5"
+                            class="w-full px-4 py-2.5 rounded-lg bg-white dark:bg-studio-950 border border-zinc-300 dark:border-studio-800 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-600 focus:outline-none focus:border-studio-accent focus:ring-1 focus:ring-studio-accent transition-colors">
+                    </div>
+
+                    <div class="md:col-span-2 lg:col-span-3 flex items-center justify-end gap-3 pt-2">
+                        <button type="submit" id="btn-submit"
+                            class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-studio-accent hover:bg-studio-accentHover text-white text-sm font-semibold shadow-lg shadow-red-900/20 transition-all cursor-pointer">
+                            <i data-lucide="activity" class="w-4 h-4"></i>
+                            <span>تشغيل محرك التحليل وتوليد الأفكار</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- حالة التحميل -->
+            <div id="loading-state" class="hidden glass-panel rounded-xl p-12 text-center">
+                <div class="w-12 h-12 rounded-full border-2 border-zinc-300 dark:border-studio-800 border-t-studio-accent mx-auto loader-spin"></div>
+                <h3 class="mt-4 text-base font-medium text-zinc-900 dark:text-white">جاري تحليل مؤشرات الأداء وخوارزميات التوصية</h3>
+                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">يتم الآن فحص التوافق بين معدل النقر والاحتفاظ بالجمهور وتوليد مقترحات المحتوى.</p>
+            </div>
+
+            <!-- لوحة النتائج -->
+            <div id="results-dashboard" class="hidden space-y-8">
+                
+                <!-- مؤشرات الأداء الرئيسية -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" id="kpi-grid">
+                    <!-- يتم حقن البطاقات عبر JavaScript -->
+                </div>
+
+                <!-- قسم التحليل والمخطط البياني -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 glass-panel rounded-xl p-6">
+                        <div class="flex items-center justify-between mb-6">
+                            <div>
+                                <h3 class="text-base font-semibold text-zinc-900 dark:text-white">تشخيص توافق الخوارزمية</h3>
+                                <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">تقييم العوامل الأساسية لانتشار الفيديوهات</p>
+                            </div>
+                            <i data-lucide="shield-check" class="w-5 h-5 text-emerald-500"></i>
+                        </div>
+                        <div id="algorithm-diagnostics" class="space-y-4">
+                            <!-- يتم حقن التشخيص عبر JavaScript -->
+                        </div>
+                    </div>
+
+                    <div class="glass-panel rounded-xl p-6 flex flex-col">
+                        <div class="mb-4">
+                            <h3 class="text-base font-semibold text-zinc-900 dark:text-white">التوزيع المقترح للمحتوى</h3>
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">نسبة كل نوع لتحقيق أقصى نمو</p>
+                        </div>
+                        <div class="relative flex-1 min-h-[240px] flex items-center justify-center">
+                            <canvas id="contentMixChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- قسم أفكار الفيديوهات المقترحة -->
+                <div class="glass-panel rounded-xl p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-zinc-200 dark:border-studio-800">
+                        <div>
+                            <h3 class="text-base font-semibold text-zinc-900 dark:text-white">أفكار الفيديوهات المقترحة بناءً على التحليل</h3>
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">مقترحات مصممة لتحسين معدل النقر وزيادة وقت المشاهدة.</p>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                            <i data-lucide="layers" class="w-4 h-4"></i>
+                            <span id="ideas-count-label">4 مقترحات استراتيجية</span>
+                        </div>
+                    </div>
+                    <div id="ideas-container" class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <!-- يتم حقن الأفكار عبر JavaScript -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- تبويب الأفكار المحفوظة -->
+        <section id="view-saved" class="hidden space-y-6">
+            <div class="glass-panel rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-semibold text-zinc-900 dark:text-white">مكتبة الأفكار المحفوظة</h2>
+                    <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">جميع المقترحات التي قمت بتثبيتها للعمل عليها مستقبلاً.</p>
+                </div>
+                <button id="btn-clear-saved" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium bg-zinc-100 hover:bg-red-50 dark:bg-studio-850 dark:hover:bg-red-950/60 text-zinc-700 hover:text-red-600 dark:text-zinc-300 dark:hover:text-red-300 border border-zinc-300 hover:border-red-300 dark:border-studio-700 dark:hover:border-red-900 transition-colors">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>مسح جميع المحفوظات</span>
+                </button>
+            </div>
+
+            <div id="saved-ideas-container" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <!-- يتم حقن الأفكار المحفوظة عبر JavaScript -->
+            </div>
+
+            <div id="saved-empty-state" class="glass-panel rounded-xl p-12 text-center">
+                <i data-lucide="folder-open" class="w-10 h-10 text-zinc-400 dark:text-zinc-600 mx-auto"></i>
+                <h3 class="mt-3 text-sm font-medium text-zinc-700 dark:text-zinc-300">لا توجد أفكار محفوظة حالياً</h3>
+                <p class="mt-1 text-xs text-zinc-500">قم بتشغيل التحليل وحفظ الأفكار المناسبة لقناتك لتظهر هنا.</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- نافذة مشاركة الموقع (Share Modal) -->
+    <div id="share-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div class="glass-panel w-full max-w-md rounded-2xl p-6 shadow-2xl border border-zinc-200 dark:border-studio-700/80 space-y-5">
+            <div class="flex items-center justify-between border-b border-zinc-200 dark:border-studio-800 pb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-studio-accent/15 text-studio-accent flex items-center justify-center">
+                        <i data-lucide="share-2" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">مشاركة الموقع</h3>
+                        <p class="text-[11px] text-zinc-500 dark:text-zinc-400">شارك منصة محلل اليوتيوب الذكي مع الآخرين</p>
+                    </div>
+                </div>
+                <button id="btn-close-share" type="button" class="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-studio-800 transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- حقل نسخ الرابط المباشر -->
+            <div>
+                <label for="share-url-input" class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2">رابط الموقع</label>
+                <div class="flex items-center gap-2">
+                    <input id="share-url-input" type="text" readonly
+                        class="flex-1 px-3 py-2 rounded-lg bg-zinc-100 dark:bg-studio-950 border border-zinc-300 dark:border-studio-800 text-xs text-zinc-700 dark:text-zinc-300 focus:outline-none dir-ltr text-left">
+                    <button id="btn-copy-link" type="button"
+                        class="px-3.5 py-2 rounded-lg bg-studio-accent hover:bg-studio-accentHover text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>نسخ</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- أزرار المشاركة عبر المنصات -->
+            <div>
+                <span class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2.5">مشاركة سريعة عبر</span>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <a id="share-whatsapp" href="#" target="_blank" rel="noopener noreferrer"
+                        class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-zinc-100 dark:bg-studio-950 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 border border-zinc-200 dark:border-studio-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition-colors">
+                        <i data-lucide="message-circle" class="w-4 h-4"></i>
+                        <span>واتساب</span>
+                    </a>
+                    <a id="share-x" href="#" target="_blank" rel="noopener noreferrer"
+                        class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-zinc-100 dark:bg-studio-950 hover:bg-zinc-300/40 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-studio-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition-colors">
+                        <i data-lucide="at-sign" class="w-4 h-4"></i>
+                        <span>إكس</span>
+                    </a>
+                    <a id="share-telegram" href="#" target="_blank" rel="noopener noreferrer"
+                        class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-zinc-100 dark:bg-studio-950 hover:bg-sky-500/10 hover:text-sky-600 dark:hover:text-sky-400 border border-zinc-200 dark:border-studio-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition-colors">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span>تيليجرام</span>
+                    </a>
+                    <a id="share-email" href="#"
+                        class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-zinc-100 dark:bg-studio-950 hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400 border border-zinc-200 dark:border-studio-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition-colors">
+                        <i data-lucide="mail" class="w-4 h-4"></i>
+                        <span>بريد</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- زر المشاركة الأصلية للأجهزة الداعمة -->
+            <button id="btn-native-share" type="button"
+                class="hidden w-full py-2.5 rounded-lg bg-zinc-200 dark:bg-studio-800 hover:bg-zinc-300 dark:hover:bg-studio-700 text-zinc-900 dark:text-white text-xs font-medium items-center justify-center gap-2 transition-colors cursor-pointer">
+                <i data-lucide="smartphone" class="w-4 h-4"></i>
+                <span>المشاركة عبر تطبيقات الجهاز</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- إشعار منبثق (Toast) -->
+    <div id="toast" class="fixed bottom-6 left-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="glass-panel px-4 py-3 rounded-lg shadow-xl flex items-center gap-3">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+            <span id="toast-message" class="text-xs font-medium text-zinc-900 dark:text-white"></span>
+        </div>
+    </div>
+
+    <!-- المنطق البرمجي للتطبيق -->
+    <script>
+        /**
+         * وحدة إدارة بيانات النماذج الاستراتيجية
+         */
+        const StrategyRepository = {
+            niches: {
+                tech: {
+                    label: 'التقنية والبرمجة',
+                    mix: [40, 30, 20, 10],
+                    mixLabels: ['شروحات تطبيقية', 'مقارنات وأدوات', 'مواكبة الترند', 'مقاطع Shorts'],
+                    ideas: [
+                        {
+                            id: 'tech-1',
+                            title: 'خارطة الطريق الكاملة لتعلم هذا المجال في 90 يوماً بأدوات مجانية',
+                            type: 'فيديو طويل (12 - 16 دقيقة)',
+                            hook: 'ابدأ بعرض النتيجة النهائية خلال أول 15 ثانية قبل شرح الخطوات.',
+                            thumbnail: 'خلفية داكنة مع 3 مراحل واضحة ونص قصير لا يتجاوز 3 كلمات.',
+                            estimatedImpact: 'مرتفع في البحث والاقتراحات'
+                        },
+                        {
+                            id: 'tech-2',
+                            title: 'مقارنة عملية: أي أداة تختار لمشروعك القادم دون إضاعة الوقت؟',
+                            type: 'مقارنة ومراجعة (8 - 10 دقائق)',
+                            hook: 'طرح خطأ شائع يقع فيه 80% من المبتدئين عند الاختيار.',
+                            thumbnail: 'شعاران متقابلان مع مؤشر تقييم بصري واضح.',
+                            estimatedImpact: 'معدل نقر CTR مرتفع'
+                        },
+                        {
+                            id: 'tech-3',
+                            title: 'بناء مشروع متكامل من الصفر باستخدام الذكاء الاصطناعي في جلسة واحدة',
+                            type: 'تطبيق عملي (15 - 20 دقيقة)',
+                            hook: 'تحدي زمني واضح لرفع فضول المشاهد وإبقائه حتى نهاية الفيديو.',
+                            thumbnail: 'لقطة واضحة للواجهة النهائية مع كلمة بارزة.',
+                            estimatedImpact: 'وقت مشاهدة مرتفع جداً'
+                        },
+                        {
+                            id: 'tech-4',
+                            title: 'ثلاث إعدادات خفية ترفع إنتاجيتك اليومية بشكل ملحوظ',
+                            type: 'مقطع قصير (Shorts - 55 ثانية)',
+                            hook: 'الانتقال المباشر إلى الإعداد الأول دون أي مقدمة ترحيبية.',
+                            thumbnail: 'تلقائي مع عنوان داخلي عريض في المنتصف.',
+                            estimatedImpact: 'انتشار سريع وجلب مشتركين'
+                        }
+                    ]
+                },
+                education: {
+                    label: 'التعليم وتطوير الذات',
+                    mix: [45, 25, 20, 10],
+                    mixLabels: ['أدلة منهجية', 'دراسة حالة', 'نصائح سريعة', 'مقاطع Shorts'],
+                    ideas: [
+                        {
+                            id: 'edu-1',
+                            title: 'كيف تبني نظام تعلم ذاتي فعالاً دون الشعور بالتشتت أو الملل؟',
+                            type: 'فيديو طويل (10 - 14 دقيقة)',
+                            hook: 'لماذا تفشل معظم الخطط الدراسية في الأسبوع الثاني؟',
+                            thumbnail: 'تصميم بسيط يبرز التباين بين الفوضى والنظام.',
+                            estimatedImpact: 'مرتفع في الاحتفاظ بالجمهور'
+                        },
+                        {
+                            id: 'edu-2',
+                            title: 'خلاصة 5 سنوات من التجربة العملية في 10 دقائق مركزة',
+                            type: 'تجربة شخصية (9 - 12 دقيقة)',
+                            hook: 'الدرس الأهم الذي تمنيت لو عرفته قبل البداية.',
+                            thumbnail: 'صورة تعبيرية واضحة مع رقم بارز.',
+                            estimatedImpact: 'تفاعل وتعليقات عالية'
+                        },
+                        {
+                            id: 'edu-3',
+                            title: 'منهجية عملية لمضاعفة التركيز أثناء العمل العميق والمذاكرة',
+                            type: 'تطبيقي (8 - 10 دقائق)',
+                            hook: 'اختبار سريع مدته 10 ثوانٍ يكتشف فيه المشاهد مستوى تركيزه.',
+                            thumbnail: 'مؤقت زمني مع خلفية هادئة ونص مباشر.',
+                            estimatedImpact: 'مرتفع في البحث الدائم'
+                        },
+                        {
+                            id: 'edu-4',
+                            title: 'الفرق الحقيقي بين الحفظ المؤقت والفهم المستدام',
+                            type: 'مقطع قصير (Shorts - 50 ثانية)',
+                            hook: 'سؤال مباشر يكسر توقع المشاهد في الثانية الأولى.',
+                            thumbnail: 'تلقائي مع ترجمة نصية واضحة.',
+                            estimatedImpact: 'جذب جمهور جديد'
+                        }
+                    ]
+                },
+                default: {
+                    label: 'محتوى عام',
+                    mix: [35, 30, 20, 15],
+                    mixLabels: ['فيديوهات محورية', 'تغطية ترند', 'تفاعل مجتمعي', 'مقاطع Shorts'],
+                    ideas: [
+                        {
+                            id: 'gen-1',
+                            title: 'الدليل الشامل للمبتدئين للوصول إلى نتائج احترافية في مجالك',
+                            type: 'فيديو طويل (12 دقيقة)',
+                            hook: 'استعراض المشكلة الرئيسية والحل المباشر في أول 20 ثانية.',
+                            thumbnail: 'تكوين بصري بسيط مع عنصر تركيز واحد.',
+                            estimatedImpact: 'نمو مستدام في المشاهدات'
+                        },
+                        {
+                            id: 'gen-2',
+                            title: 'أبرز 5 أخطاء تمنع تقدمك وكيف تتجنبها بشكل فوري',
+                            type: 'قائمة تحليلية (9 دقائق)',
+                            hook: 'الخطأ رقم 3 هو السبب الأكثر شيوعاً وتأثيراً.',
+                            thumbnail: 'علامة تحذير واضحة مع لون متباين.',
+                            estimatedImpact: 'معدل نقر CTR مرتفع'
+                        },
+                        {
+                            id: 'gen-3',
+                            title: 'تحليل شامل لأحدث التطورات والتغييرات في هذا المجال',
+                            type: 'مراجعة وتحليل (10 دقائق)',
+                            hook: 'ملخص لأهم تغيير سيؤثر على المشاهد خلال الفترة القادمة.',
+                            thumbnail: 'تصميم إخباري نظيف وحاد.',
+                            estimatedImpact: 'اقتراحات سريعة في الصفحة الرئيسية'
+                        },
+                        {
+                            id: 'gen-4',
+                            title: 'فكرة واحدة عملية يمكنك تطبيقها اليوم لتغيير النتيجة',
+                            type: 'مقطع قصير (Shorts - 45 ثانية)',
+                            hook: 'عرض الفكرة فوراً ثم شرح طريقة التطبيق.',
+                            thumbnail: 'تلقائي مع نص بارز.',
+                            estimatedImpact: 'وصول مرتفع لغير المشتركين'
+                        }
+                    ]
+                }
+            }
+        };
+
+        /**
+         * وحدة التحكم الرئيسية بالتطبيق (Application Controller)
+         */
+        class YouTubeAnalyzerApp {
+            constructor() {
+                this.chartInstance = null;
+                this.lastChartData = null;
+                this.savedIdeas = this.loadSavedIdeas();
+                this.currentIdeas = [];
+                this.initElements();
+                this.initTheme();
+                this.initShareLinks();
+                this.bindEvents();
+                this.updateSavedCount();
+                lucide.createIcons();
+            }
+
+            initElements() {
+                this.form = document.getElementById('channel-form');
+                this.btnFillSample = document.getElementById('btn-fill-sample');
+                this.btnThemeToggle = document.getElementById('btn-theme-toggle');
+                this.loadingState = document.getElementById('loading-state');
+                this.resultsDashboard = document.getElementById('results-dashboard');
+                this.kpiGrid = document.getElementById('kpi-grid');
+                this.diagnosticsContainer = document.getElementById('algorithm-diagnostics');
+                this.ideasContainer = document.getElementById('ideas-container');
+                
+                // عناصر نافذة المشاركة
+                this.btnOpenShare = document.getElementById('btn-open-share');
+                this.btnCloseShare = document.getElementById('btn-close-share');
+                this.shareModal = document.getElementById('share-modal');
+                this.shareUrlInput = document.getElementById('share-url-input');
+                this.btnCopyLink = document.getElementById('btn-copy-link');
+                this.btnNativeShare = document.getElementById('btn-native-share');
+
+                this.tabAnalyzer = document.getElementById('btn-tab-analyzer');
+                this.tabSaved = document.getElementById('btn-tab-saved');
+                this.viewAnalyzer = document.getElementById('view-analyzer');
+                this.viewSaved = document.getElementById('view-saved');
+                
+                this.savedCountBadge = document.getElementById('saved-count');
+                this.savedContainer = document.getElementById('saved-ideas-container');
+                this.savedEmptyState = document.getElementById('saved-empty-state');
+                this.btnClearSaved = document.getElementById('btn-clear-saved');
+                
+                this.toast = document.getElementById('toast');
+                this.toastMessage = document.getElementById('toast-message');
+            }
+
+            initTheme() {
+                const savedTheme = localStorage.getItem('yt_analyzer_theme') || 'dark';
+                this.applyTheme(savedTheme);
+            }
+
+            applyTheme(theme) {
+                const html = document.documentElement;
+                const iconEl = document.getElementById('theme-icon');
+                if (theme === 'dark') {
+                    html.classList.add('dark');
+                    iconEl.setAttribute('data-lucide', 'sun');
+                } else {
+                    html.classList.remove('dark');
+                    iconEl.setAttribute('data-lucide', 'moon');
+                }
+                localStorage.setItem('yt_analyzer_theme', theme);
+                lucide.createIcons();
+
+                if (this.lastChartData) {
+                    this.renderChart(this.lastChartData.labels, this.lastChartData.values);
+                }
+            }
+
+            toggleTheme() {
+                const isDark = document.documentElement.classList.contains('dark');
+                this.applyTheme(isDark ? 'light' : 'dark');
+                this.showToast(isDark ? 'تم التبديل إلى الوضع الفاتح' : 'تم التبديل إلى الوضع الداكن');
+            }
+
+            initShareLinks() {
+                const url = window.location.href;
+                const text = 'محلل اليوتيوب الذكي: منصة لدراسة خوارزميات اليوتيوب وتوليد أفكار الفيديوهات المناسبة لقناتك.';
+                const encodedUrl = encodeURIComponent(url);
+                const encodedText = encodeURIComponent(text);
+
+                this.shareUrlInput.value = url;
+                document.getElementById('share-whatsapp').href = `https://wa.me/?text=${encodedText}%20${encodedUrl}`;
+                document.getElementById('share-x').href = `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`;
+                document.getElementById('share-telegram').href = `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`;
+                document.getElementById('share-email').href = `mailto:?subject=${encodeURIComponent('محلل اليوتيوب الذكي')}&body=${encodedText}%0A%0A${encodedUrl}`;
+
+                if (navigator.share) {
+                    this.btnNativeShare.classList.remove('hidden');
+                    this.btnNativeShare.classList.add('flex');
+                }
+            }
+
+            openShareModal() {
+                this.shareUrlInput.value = window.location.href;
+                this.shareModal.classList.remove('hidden');
+                this.shareModal.classList.add('flex');
+                lucide.createIcons();
+            }
+
+            closeShareModal() {
+                this.shareModal.classList.add('hidden');
+                this.shareModal.classList.remove('flex');
+            }
+
+            async handleNativeShare() {
+                const shareData = {
+                    title: 'محلل اليوتيوب الذكي',
+                    text: 'منصة لدراسة خوارزميات اليوتيوب وتوليد أفكار الفيديوهات المناسبة لقناتك.',
+                    url: window.location.href
+                };
+
+                try {
+                    await navigator.share(shareData);
+                    this.closeShareModal();
+                    this.showToast('تمت مشاركة الموقع بنجاح');
+                } catch (err) {
+                    if (err.name !== 'AbortError') {
+                        this.copyWebsiteLink();
+                    }
+                }
+            }
+
+            async copyWebsiteLink() {
+                const url = window.location.href;
+                try {
+                    await navigator.clipboard.writeText(url);
+                    this.showToast('تم نسخ رابط الموقع إلى الحافظة');
+                } catch {
+                    this.shareUrlInput.select();
+                    document.execCommand('copy');
+                    this.showToast('تم نسخ رابط الموقع إلى الحافظة');
+                }
+            }
+
+            bindEvents() {
+                this.form.addEventListener('submit', (e) => this.handleAnalyze(e));
+                this.btnFillSample.addEventListener('click', () => this.fillSampleData());
+                this.btnThemeToggle.addEventListener('click', () => this.toggleTheme());
+                this.tabAnalyzer.addEventListener('click', () => this.switchTab('analyzer'));
+                this.tabSaved.addEventListener('click', () => this.switchTab('saved'));
+                this.btnClearSaved.addEventListener('click', () => this.clearAllSaved());
+
+                // أحداث المشاركة
+                this.btnOpenShare.addEventListener('click', () => this.openShareModal());
+                this.btnCloseShare.addEventListener('click', () => this.closeShareModal());
+                this.btnCopyLink.addEventListener('click', () => this.copyWebsiteLink());
+                this.btnNativeShare.addEventListener('click', () => this.handleNativeShare());
+                this.shareModal.addEventListener('click', (e) => {
+                    if (e.target === this.shareModal) this.closeShareModal();
+                });
+            }
+
+            switchTab(tab) {
+                const activeClasses = ['bg-zinc-200/80', 'dark:bg-studio-800', 'text-zinc-900', 'dark:text-white', 'border', 'border-zinc-300', 'dark:border-studio-700/60'];
+                const inactiveClasses = ['text-zinc-600', 'dark:text-zinc-400'];
+
+                if (tab === 'analyzer') {
+                    this.viewAnalyzer.classList.remove('hidden');
+                    this.viewSaved.classList.add('hidden');
+                    this.tabAnalyzer.classList.add(...activeClasses);
+                    this.tabAnalyzer.classList.remove(...inactiveClasses);
+                    this.tabSaved.classList.remove(...activeClasses);
+                    this.tabSaved.classList.add(...inactiveClasses);
+                } else {
+                    this.viewAnalyzer.classList.add('hidden');
+                    this.viewSaved.classList.remove('hidden');
+                    this.tabSaved.classList.add(...activeClasses);
+                    this.tabSaved.classList.remove(...inactiveClasses);
+                    this.tabAnalyzer.classList.remove(...activeClasses);
+                    this.tabAnalyzer.classList.add(...inactiveClasses);
+                    this.renderSavedIdeas();
+                }
+            }
+
+            fillSampleData() {
+                document.getElementById('channel-name').value = 'أفق التقنية';
+                document.getElementById('channel-ctr').value = 5.8;
+                document.getElementById('channel-avd').value = 46.2;
+                this.showToast('تمت تعبئة بيانات قناة نموذجية بنجاح');
+            }
+
+            handleAnalyze(event) {
+                event.preventDefault();
+
+                const data = {
+                    name: document.getElementById('channel-name').value.trim(),
+                    ctr: parseFloat(document.getElementById('channel-ctr').value) || 0,
+                    avd: parseFloat(document.getElementById('channel-avd').value) || 0
+                };
+
+                this.resultsDashboard.classList.add('hidden');
+                this.loadingState.classList.remove('hidden');
+
+                setTimeout(() => {
+                    this.renderAnalysis(data);
+                    this.loadingState.classList.add('hidden');
+                    this.resultsDashboard.classList.remove('hidden');
+                    this.resultsDashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    lucide.createIcons();
+                }, 900);
+            }
+
+            calculateHealthScore(ctr, avd) {
+                const ctrScore = Math.min((ctr / 8) * 50, 50);
+                const avdScore = Math.min((avd / 55) * 50, 50);
+                return Math.round(ctrScore + avdScore);
+            }
+
+            renderAnalysis(data) {
+                const score = this.calculateHealthScore(data.ctr, data.avd);
+                const strategy = StrategyRepository.niches.default;
+                
+                const ctrStatus = data.ctr >= 6 ? 'ممتاز' : data.ctr >= 4 ? 'متوسط' : 'يحتاج تحسين';
+                const avdStatus = data.avd >= 45 ? 'مرتفع' : data.avd >= 35 ? 'مقبول' : 'منخفض';
+
+                const kpis = [
+                    { label: 'مؤشر توافق الخوارزمية', value: `${score} / 100`, sub: score >= 75 ? 'أداء قوي للتوصية' : 'قابل للتطوير', icon: 'gauge', color: score >= 75 ? 'text-emerald-500' : 'text-amber-500' },
+                    { label: 'معدل النقر إلى الظهور (CTR)', value: `${data.ctr}%`, sub: ctrStatus, icon: 'mouse-pointer-click', color: 'text-sky-500' },
+                    { label: 'الاحتفاظ بالجمهور (AVD)', value: `${data.avd}%`, sub: avdStatus, icon: 'clock', color: 'text-violet-500' }
+                ];
+
+                this.kpiGrid.innerHTML = kpis.map(kpi => `
+                    <div class="glass-panel rounded-xl p-5 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">${kpi.label}</span>
+                            <i data-lucide="${kpi.icon}" class="w-4 h-4 ${kpi.color}"></i>
+                        </div>
+                        <div class="mt-3">
+                            <div class="text-2xl font-bold text-zinc-900 dark:text-white tracking-tight">${kpi.value}</div>
+                            <div class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">${kpi.sub}</div>
+                        </div>
+                    </div>
+                `).join('');
+
+                const diagnostics = [
+                    {
+                        title: 'جودة التغليف والعناوين (Packaging & CTR)',
+                        status: data.ctr >= 6 ? 'قوي' : 'يحتاج تطوير',
+                        badgeClass: data.ctr >= 6 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+                        detail: data.ctr >= 6 
+                            ? 'الصور المصغرة والعناوين الحالية تحقق جذباً ممتازاً وتدفع الخوارزمية لتوسيع نطاق الظهور في الصفحة الرئيسية.' 
+                            : 'ينصح بتقليل النصوص داخل الصور المصغرة إلى ثلاث كلمات كحد أقصى والتركيز على التباين اللوني وفضول المشاهد.'
+                    },
+                    {
+                        title: 'منحنى الاحتفاظ بالمشاهد (Audience Retention)',
+                        status: data.avd >= 45 ? 'ممتاز' : 'متوسط',
+                        badgeClass: data.avd >= 45 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' : 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
+                        detail: data.avd >= 45
+                            ? 'معدل البقاء داخل الفيديو مرتفع، مما يمنح القناة أولوية في الفيديوهات المقترحة (Suggested Videos).'
+                            : 'يوصى بحذف المقدمات الطويلة والانتقال إلى صلب الفكرة خلال أول 15 ثانية مع تغيير الإيقاع البصري كل دقيقة.'
+                    },
+                    {
+                        title: 'قراءة مؤشرات الأداء',
+                        status: 'محسّن',
+                        badgeClass: 'bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 border-zinc-500/20',
+                        detail: `يعتمد تشخيص قناة "${data.name}" على مؤشري CTR والاحتفاظ المدخلين، مع توصيات عامة لتحسين جذب المشاهدين واستبقائهم.`
+                    }
+                ];
+
+                this.diagnosticsContainer.innerHTML = diagnostics.map(item => `
+                    <div class="p-4 rounded-lg bg-zinc-50 dark:bg-studio-950/70 border border-zinc-200 dark:border-studio-800/80">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <h4 class="text-sm font-semibold text-zinc-900 dark:text-white">${item.title}</h4>
+                            <span class="px-2 py-0.5 text-[11px] font-medium rounded border ${item.badgeClass}">${item.status}</span>
+                        </div>
+                        <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">${item.detail}</p>
+                    </div>
+                `).join('');
+
+                this.renderChart(strategy.mixLabels, strategy.mix);
+                this.currentIdeas = strategy.ideas;
+                this.renderIdeasList(this.currentIdeas, this.ideasContainer, false);
+            }
+
+            renderChart(labels, values) {
+                this.lastChartData = { labels, values };
+                const isDark = document.documentElement.classList.contains('dark');
+                const ctx = document.getElementById('contentMixChart').getContext('2d');
+                if (this.chartInstance) {
+                    this.chartInstance.destroy();
+                }
+
+                this.chartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: values,
+                            backgroundColor: ['#ef4444', '#3b82f6', '#10b981', '#a855f7'],
+                            borderColor: isDark ? '#18181b' : '#ffffff',
+                            borderWidth: 3,
+                            hoverOffset: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '68%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    color: isDark ? '#a1a1aa' : '#3f3f46',
+                                    font: { family: 'IBM Plex Sans Arabic', size: 11 },
+                                    padding: 16,
+                                    boxWidth: 10
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            renderIdeasList(ideas, container, isSavedView) {
+                container.innerHTML = ideas.map(idea => {
+                    const isAlreadySaved = this.savedIdeas.some(item => item.id === idea.id);
+                    const actionBtn = isSavedView
+                        ? `<button onclick="app.removeSavedIdea('${idea.id}')" class="inline-flex items-center gap-1.5 text-xs font-medium text-red-500 hover:text-red-400 transition-colors">
+                               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                               <span>إزالة</span>
+                           </button>`
+                        : `<button onclick="app.toggleSaveIdea('${idea.id}')" class="inline-flex items-center gap-1.5 text-xs font-medium ${isAlreadySaved ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'} transition-colors">
+                               <i data-lucide="${isAlreadySaved ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i>
+                               <span>${isAlreadySaved ? 'محفوظة' : 'حفظ الفكرة'}</span>
+                           </button>`;
+
+                    return `
+                        <article class="p-5 rounded-xl bg-zinc-50/90 dark:bg-studio-950/80 border border-zinc-200 dark:border-studio-800 hover:border-zinc-300 dark:hover:border-studio-700 transition-colors flex flex-col justify-between gap-4">
+                            <div>
+                                <div class="flex items-start justify-between gap-3 mb-3">
+                                    <span class="px-2.5 py-1 rounded text-[11px] font-medium bg-zinc-200/70 dark:bg-studio-850 text-zinc-700 dark:text-zinc-300 border border-zinc-300/80 dark:border-studio-700/70">
+                                        ${idea.type}
+                                    </span>
+                                    ${actionBtn}
+                                </div>
+                                <h4 class="text-sm font-semibold text-zinc-900 dark:text-white leading-snug mb-3">${idea.title}</h4>
+                                <div class="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
+                                    <p><span class="text-zinc-900 dark:text-zinc-200 font-medium">خطاف البداية:</span> ${idea.hook}</p>
+                                    <p><span class="text-zinc-900 dark:text-zinc-200 font-medium">تصور الصورة المصغرة:</span> ${idea.thumbnail}</p>
+                                </div>
+                            </div>
+                            <div class="pt-3 border-t border-zinc-200 dark:border-studio-800/80 flex items-center justify-between text-[11px]">
+                                <span class="text-zinc-500">الأثر المتوقع على الخوارزمية</span>
+                                <span class="text-emerald-600 dark:text-emerald-400 font-medium">${idea.estimatedImpact}</span>
+                            </div>
+                        </article>
+                    `;
+                }).join('');
+                lucide.createIcons();
+            }
+
+            loadSavedIdeas() {
+                try {
+                    return JSON.parse(localStorage.getItem('yt_analyzer_saved_ideas')) || [];
+                } catch {
+                    return [];
+                }
+            }
+
+            persistSavedIdeas() {
+                localStorage.setItem('yt_analyzer_saved_ideas', JSON.stringify(this.savedIdeas));
+                this.updateSavedCount();
+            }
+
+            updateSavedCount() {
+                this.savedCountBadge.textContent = this.savedIdeas.length;
+            }
+
+            toggleSaveIdea(id) {
+                const exists = this.savedIdeas.find(item => item.id === id);
+                if (exists) {
+                    this.savedIdeas = this.savedIdeas.filter(item => item.id !== id);
+                    this.showToast('تمت إزالة الفكرة من المحفوظات');
+                } else {
+                    const idea = this.currentIdeas.find(item => item.id === id);
+                    if (idea) {
+                        this.savedIdeas.push(idea);
+                        this.showToast('تم حفظ الفكرة في مكتبتك بنجاح');
+                    }
+                }
+                this.persistSavedIdeas();
+                this.renderIdeasList(this.currentIdeas, this.ideasContainer, false);
+            }
+
+            removeSavedIdea(id) {
+                this.savedIdeas = this.savedIdeas.filter(item => item.id !== id);
+                this.persistSavedIdeas();
+                this.renderSavedIdeas();
+                this.showToast('تم حذف الفكرة');
+            }
+
+            clearAllSaved() {
+                if (this.savedIdeas.length === 0) return;
+                this.savedIdeas = [];
+                this.persistSavedIdeas();
+                this.renderSavedIdeas();
+                this.showToast('تم مسح جميع الأفكار المحفوظة');
+            }
+
+            renderSavedIdeas() {
+                if (this.savedIdeas.length === 0) {
+                    this.savedContainer.innerHTML = '';
+                    this.savedEmptyState.classList.remove('hidden');
+                } else {
+                    this.savedEmptyState.classList.add('hidden');
+                    this.renderIdeasList(this.savedIdeas, this.savedContainer, true);
+                }
+            }
+
+            showToast(message) {
+                this.toastMessage.textContent = message;
+                this.toast.classList.remove('translate-y-20', 'opacity-0');
+                clearTimeout(this.toastTimer);
+                this.toastTimer = setTimeout(() => {
+                    this.toast.classList.add('translate-y-20', 'opacity-0');
+                }, 2600);
+            }
+        }
+
+        // تشغيل التطبيق عند اكتمال تحميل الصفحة
+        let app;
+        document.addEventListener('DOMContentLoaded', () => {
+            app = new YouTubeAnalyzerApp();
+        });
+    </script>
+</body>
+</html>
