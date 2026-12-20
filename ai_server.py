@@ -1,10 +1,12 @@
 from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 import getpass
+import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import sys
 import threading
@@ -13,6 +15,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
+from long_video_pipeline import LongVideoError, LongVideoManager
 
 ROOT = Path(__file__).resolve().parent
 LOCAL_ENV_VARIABLES = {
@@ -25,6 +28,17 @@ LOCAL_ENV_VARIABLES = {
     "ANTHROPIC_MODEL",
     "APP_HOST",
     "APP_PORT",
+    "FAL_KEY",
+    "LONG_VIDEO_ACCESS_TOKEN",
+    "LONG_VIDEO_WORK_DIR",
+    "GOOGLE_APPLICATION_CREDENTIALS",
+    "GOOGLE_TTS_VOICE",
+}
+UNUSED_PROVIDER_ENV_VARIABLES = {
+    "VIDEO_API_BASE_URL",
+    "VIDEO_API_KEY",
+    "TTS_API_BASE_URL",
+    "TTS_API_KEY",
 }
 
 
@@ -42,7 +56,7 @@ def load_local_env_file(env_path):
 
         variable, separator, value = line.partition("=")
         variable = variable.strip()
-        if not separator or variable not in LOCAL_ENV_VARIABLES:
+        if not separator or variable not in LOCAL_ENV_VARIABLES | UNUSED_PROVIDER_ENV_VARIABLES:
             raise ValueError(
                 f"{env_path.name}:{line_number}: expected a supported NAME=VALUE setting"
             )
@@ -53,6 +67,12 @@ def load_local_env_file(env_path):
         value = value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
             value = value[1:-1]
+        if variable in UNUSED_PROVIDER_ENV_VARIABLES:
+            print(
+                f"{variable} is not used by the configured video pipeline; "
+                "remove it and configure FAL_KEY plus Google Cloud credentials."
+            )
+            continue
         if not os.environ.get(variable):
             os.environ[variable] = value
 
@@ -73,6 +93,8 @@ RATE_LIMIT_COUNT = 10
 RATE_LIMIT_WINDOW = 60
 request_times = defaultdict(deque)
 request_times_lock = threading.Lock()
+long_video_manager = None
+long_video_manager_lock = threading.Lock()
 
 
 def prompt_for_api_keys():
@@ -403,6 +425,15 @@ def compare_provider_responses(messages):
         return [futures[provider].result() for provider in providers]
 
 
+def get_long_video_manager():
+    global long_video_manager
+    with long_video_manager_lock:
+        if long_video_manager is None:
+            work_dir = os.environ.get("LONG_VIDEO_WORK_DIR", str(ROOT / "generated-videos"))
+            long_video_manager = LongVideoManager(work_dir, gemini_chat_completion)
+        return long_video_manager
+
+
 def build_channel_context(channel):
     stats = channel.get("stats") if isinstance(channel.get("stats"), dict) else {}
     videos = channel.get("videos") if isinstance(channel.get("videos"), list) else []
@@ -496,21 +527,128 @@ class ChannelAIHandler(BaseHTTPRequestHandler):
             return None
         return payload
 
-    def allow_request(self):
+    def allow_request(self, limit=RATE_LIMIT_COUNT, bucket="default"):
         client_ip = self.client_address[0]
+        bucket_key = (client_ip, bucket)
         now = time.monotonic()
         with request_times_lock:
-            timestamps = request_times[client_ip]
+            timestamps = request_times[bucket_key]
             while timestamps and now - timestamps[0] >= RATE_LIMIT_WINDOW:
                 timestamps.popleft()
-            if len(timestamps) >= RATE_LIMIT_COUNT:
+            if len(timestamps) >= limit:
                 self.send_json(429, {"error": "تم تجاوز حد الطلبات. حاول مجدداً بعد دقيقة."})
                 return False
             timestamps.append(now)
         return True
 
+    def trusted_origin(self):
+        origin = self.headers.get("Origin")
+        host = self.headers.get("Host")
+        return bool(origin and host and origin in (f"http://{host}", f"https://{host}"))
+
+    def authorize_long_video(self):
+        expected = os.environ.get("LONG_VIDEO_ACCESS_TOKEN", "").strip()
+        if len(expected) < 32:
+            self.send_json(
+                503,
+                {"error": "ميزة الفيديو الطويل غير مفعّلة. أضف LONG_VIDEO_ACCESS_TOKEN بطول 32 حرفاً أو أكثر إلى .env."},
+            )
+            return False
+        provided = self.headers.get("X-Long-Video-Token", "")
+        if not hmac.compare_digest(provided, expected):
+            self.send_json(401, {"error": "رمز الدخول إلى أداة الفيديو الطويل غير صحيح."})
+            return False
+        return True
+
+    def handle_long_video_get(self, path):
+        parts = path.strip("/").split("/")
+        if len(parts) not in (4, 5) or parts[:3] != ["api", "long-video", "projects"]:
+            self.send_json(404, {"error": "المسار المطلوب غير موجود."})
+            return
+        if not self.authorize_long_video() or not self.allow_request(limit=60, bucket="long-video-read"):
+            return
+        project_id = parts[3]
+        try:
+            manager = get_long_video_manager()
+            if len(parts) == 5:
+                if parts[4] != "download":
+                    self.send_json(404, {"error": "المسار المطلوب غير موجود."})
+                    return
+                video_path = manager.final_video(project_id)
+                self.send_video_file(video_path)
+                return
+            self.send_json(200, manager.get_public_project(project_id))
+        except LongVideoError as error:
+            self.send_json(404, {"error": str(error)})
+
+    def send_video_file(self, video_path):
+        try:
+            file_size = video_path.stat().st_size
+            video_file = video_path.open("rb")
+        except OSError:
+            self.send_json(500, {"error": "تعذر قراءة ملف الفيديو النهائي."})
+            return
+
+        with video_file:
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Length", str(file_size))
+            self.send_header(
+                "Content-Disposition",
+                f'attachment; filename="long-video-{video_path.parent.name}.mp4"',
+            )
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            while chunk := video_file.read(1024 * 1024):
+                self.wfile.write(chunk)
+
+    def handle_long_video_post(self, path):
+        if not self.trusted_origin():
+            self.send_json(403, {"error": "تم رفض الطلب بسبب مصدر غير موثوق."})
+            return
+        if not self.authorize_long_video() or not self.allow_request(limit=10, bucket="long-video-write"):
+            return
+        payload = self.read_json_payload()
+        if payload is None:
+            return
+        manager = get_long_video_manager()
+        if path == "/api/long-video/projects":
+            prompt = payload.get("prompt")
+            target_minutes = payload.get("targetMinutes")
+            if not os.environ.get("GEMINI_API_KEY", "").strip():
+                self.send_json(503, {"error": "يتطلب تخطيط المشاهد إعداد GEMINI_API_KEY."})
+                return
+            try:
+                project = manager.create_project(prompt, target_minutes)
+            except ValueError as error:
+                self.send_json(400, {"error": str(error)})
+                return
+            self.send_json(202, project)
+            return
+
+        parts = path.strip("/").split("/")
+        if len(parts) != 5 or parts[:3] != ["api", "long-video", "projects"] or parts[4] not in ("generate", "resume"):
+            self.send_json(404, {"error": "المسار المطلوب غير موجود."})
+            return
+        try:
+            project = manager.start_generation(
+                parts[3],
+                payload.get("confirmed"),
+                payload.get("approvedMaxUSD"),
+            )
+        except ValueError as error:
+            self.send_json(400, {"error": str(error)})
+            return
+        except LongVideoError as error:
+            self.send_json(503, {"error": str(error)})
+            return
+        self.send_json(202, project)
+
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path.startswith("/api/long-video/projects/"):
+            self.handle_long_video_get(path)
+            return
         if path == "/api/health":
             self.send_json(
                 200,
@@ -522,6 +660,10 @@ class ChannelAIHandler(BaseHTTPRequestHandler):
                     "model": GEMINI_MODEL,
                     "openaiModel": OPENAI_MODEL,
                     "anthropicModel": ANTHROPIC_MODEL,
+                    "longVideoAccessConfigured": len(os.environ.get("LONG_VIDEO_ACCESS_TOKEN", "").strip()) >= 32,
+                    "longVideoFalConfigured": bool(os.environ.get("FAL_KEY", "").strip()),
+                    "longVideoGeminiConfigured": bool(os.environ.get("GEMINI_API_KEY", "").strip()),
+                    "longVideoFfmpegConfigured": bool(shutil.which("ffmpeg") and shutil.which("ffprobe")),
                 },
             )
         elif path in ("/", "/index.html"):
@@ -534,18 +676,21 @@ class ChannelAIHandler(BaseHTTPRequestHandler):
             self.serve_page("capcut-editor.html")
         elif path == "/voice-text-converter.html":
             self.serve_page("voice-text-converter.html")
+        elif path == "/long-video-studio.html":
+            self.serve_page("long-video-studio.html")
         else:
             self.send_json(404, {"error": "المسار المطلوب غير موجود."})
 
     def do_POST(self):
         path = urlsplit(self.path).path
+        if path == "/api/long-video/projects" or path.startswith("/api/long-video/projects/"):
+            self.handle_long_video_post(path)
+            return
         if path not in ("/api/chat", "/api/analyze-channel"):
             self.send_json(404, {"error": "المسار المطلوب غير موجود."})
             return
 
-        origin = self.headers.get("Origin")
-        host = self.headers.get("Host")
-        if not origin or not host or origin not in (f"http://{host}", f"https://{host}"):
+        if not self.trusted_origin():
             self.send_json(403, {"error": "تم رفض الطلب بسبب مصدر غير موثوق."})
             return
 
@@ -687,6 +832,7 @@ class ChannelAIHandler(BaseHTTPRequestHandler):
 
 def main():
     prompt_for_api_keys()
+    get_long_video_manager()
     host = os.environ.get("APP_HOST", "0.0.0.0")
     port = int(os.environ.get("APP_PORT", "4173"))
     server = ThreadingHTTPServer((host, port), ChannelAIHandler)
