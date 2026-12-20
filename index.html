@@ -1082,6 +1082,10 @@
       background: var(--bg-main);
     }
 
+    .long-video-studio-frame {
+      min-height: 1100px;
+    }
+
     .voice-text-converter-frame {
       display: block;
       width: 100%;
@@ -1234,6 +1238,7 @@
         <a href="#youtube-analyzer">محلل القناة</a>
         <a href="#ai-assistant">تطوير القناة</a>
         <a href="#voice-text-converter">الصوت والنص</a>
+        <a href="#long-video-studio">فيديو طويل بالذكاء الاصطناعي</a>
         <a href="#capcut-editor">محرر الفيديو</a>
         <a href="#video-studio">استوديو الفيديو</a>
         <a href="#schedule">مواعيد النشر</a>
@@ -1440,6 +1445,23 @@
         class="video-studio-frame"
         src="capcut-editor.html"
         title="محرر الفيديو"
+        loading="lazy"
+      ></iframe>
+    </section>
+
+    <section id="long-video-studio" class="container section-block">
+      <div class="section-header">
+        <div>
+          <h2>استوديو إنتاج الفيديو الطويل بالذكاء الاصطناعي</h2>
+          <p class="video-studio-description">خطط المشاهد، ولّد المقاطع والتعليق الصوتي، ثم اجمعها في ملف MP4. يتطلب إعداد مفاتيح الخدمات وFFmpeg وموافقة صريحة على التكلفة.</p>
+        </div>
+        <a href="long-video-studio.html" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">فتح الاستوديو مستقلاً</a>
+      </div>
+      <iframe
+        id="longVideoStudioFrame"
+        class="video-studio-frame long-video-studio-frame"
+        src="long-video-studio.html"
+        title="استوديو إنتاج الفيديو الطويل بالذكاء الاصطناعي"
         loading="lazy"
       ></iframe>
     </section>
