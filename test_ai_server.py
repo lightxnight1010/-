@@ -58,6 +58,65 @@ class LocalEnvFileTests(unittest.TestCase):
             self.assertIn("VIDEO_API_BASE_URL is not used", output.getvalue())
 
 
+class DockerDeploymentTests(unittest.TestCase):
+    def test_requirements_file_is_in_docker_context_and_not_ignored(self):
+        requirements_path = ai_server.ROOT / "requirements.txt"
+        self.assertTrue(requirements_path.is_file())
+
+        dockerfile = (ai_server.ROOT / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("COPY requirements.txt /app/requirements.txt", dockerfile)
+        self.assertIn(
+            "python -m pip install --no-cache-dir --requirement /app/requirements.txt",
+            dockerfile,
+        )
+
+        for ignore_name in (".dockerignore", ".gitignore"):
+            ignore_path = ai_server.ROOT / ignore_name
+            if not ignore_path.exists():
+                continue
+            ignored_patterns = [
+                line.strip()
+                for line in ignore_path.read_text(encoding="utf-8").splitlines()
+                if line.strip() and not line.lstrip().startswith("#")
+            ]
+            self.assertNotIn("requirements.txt", ignored_patterns)
+            self.assertNotIn("*.txt", ignored_patterns)
+            if ignore_name == ".dockerignore":
+                self.assertIn(".env", ignored_patterns)
+
+    def test_api_key_prompt_is_skipped_when_render_sets_port(self):
+        class InteractiveStdin(io.StringIO):
+            def isatty(self):
+                return True
+
+        with (
+            patch.dict(os.environ, {"PORT": "10000"}, clear=True),
+            patch("ai_server.sys.stdin", InteractiveStdin()),
+            patch("ai_server.getpass.getpass") as getpass,
+        ):
+            ai_server.prompt_for_api_keys()
+
+        getpass.assert_not_called()
+
+    def test_server_uses_render_port_and_listens_on_all_interfaces(self):
+        server = unittest.mock.Mock()
+        with (
+            patch.dict(
+                os.environ,
+                {"PORT": "10000", "APP_PORT": "4173", "APP_HOST": "127.0.0.1"},
+                clear=True,
+            ),
+            patch("ai_server.prompt_for_api_keys"),
+            patch("ai_server.get_long_video_manager"),
+            patch("ai_server.ThreadingHTTPServer", return_value=server) as server_factory,
+        ):
+            ai_server.main()
+
+        server_factory.assert_called_once_with(("0.0.0.0", 10000), ai_server.ChannelAIHandler)
+        self.assertTrue(server.daemon_threads)
+        server.serve_forever.assert_called_once_with()
+
+
 class YouTubeChannelDataTests(unittest.TestCase):
     def test_decodes_arabic_handle_and_collects_public_channel_and_video_data(self):
         channel_url = "https://www.youtube.com/@%D8%A7%D8%A8%D9%88%D8%B9%D8%B2%D8%A7%D9%85_101"
@@ -230,7 +289,7 @@ class LongVideoAccessTests(unittest.TestCase):
         try:
             cases = {
                 "/videos.html": ("text/html", "مقاطع القناة"),
-                "/ai-assistant.html": ("text/html", "مساعد تطوير القناة"),
+                "/ai-assistant.html": ("text/html", "Madar AI"),
                 "/schedule.html": ("text/html", "مواعيد النشر"),
                 "/channel-links.html": ("text/html", "روابط القناة"),
                 "/site-navigation.js": ("javascript", "site-navigation"),
