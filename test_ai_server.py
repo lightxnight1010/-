@@ -223,6 +223,31 @@ class LongVideoAccessTests(unittest.TestCase):
             server.server_close()
             thread.join(timeout=5)
 
+    def test_multipage_site_pages_and_navigation_assets_are_served(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), ai_server.ChannelAIHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            cases = {
+                "/videos.html": ("text/html", "مقاطع القناة"),
+                "/ai-assistant.html": ("text/html", "مساعد تطوير القناة"),
+                "/schedule.html": ("text/html", "مواعيد النشر"),
+                "/channel-links.html": ("text/html", "روابط القناة"),
+                "/site-navigation.js": ("javascript", "site-navigation"),
+                "/site-navigation.css": ("text/css", "position: sticky"),
+                "/channel-data.js": ("javascript", "CHANNEL_DATA"),
+            }
+            for path, (expected_type, expected_text) in cases.items():
+                with self.subTest(path=path):
+                    with urlopen(f"http://127.0.0.1:{server.server_port}{path}", timeout=5) as response:
+                        self.assertEqual(response.status, 200)
+                        self.assertIn(expected_type, response.headers.get("Content-Type", ""))
+                        self.assertIn(expected_text.encode("utf-8"), response.read())
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
     def test_long_video_creation_rejects_cross_origin_requests(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), ai_server.ChannelAIHandler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
