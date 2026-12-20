@@ -256,6 +256,32 @@ button {
   border-color: rgba(239, 68, 68, 0.55);
 }
 
+.link-editor {
+  margin-bottom: 22px;
+}
+
+.link-editor h2 {
+  margin: 0 0 4px;
+}
+
+.page-link-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-link-remove {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.1);
+  color: #fca5a5;
+}
+
+.page-link-remove:hover {
+  background: rgba(239, 68, 68, 0.2);
+}
+
 .ai-messages {
   display: grid;
   gap: 12px;
