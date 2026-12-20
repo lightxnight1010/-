@@ -131,12 +131,20 @@
       statusElement.classList.toggle("error", isError);
     }
 
+    function getAccessToken() {
+      const token = tokenInput.value.trim();
+      if (!/^[\x21-\x7E]{32,256}$/.test(token)) {
+        throw new Error("رمز الدخول يجب أن يكون من 32 إلى 256 حرفاً إنجليزياً أو رمزاً ASCII. أنشئ رمزاً جديداً محلياً باستخدام openssl rand -hex 32.");
+      }
+      return token;
+    }
+
     async function apiRequest(path, options = {}) {
       const { download = false, ...fetchOptions } = options;
       const response = await fetch(path, {
         ...fetchOptions,
         headers: {
-          "X-Long-Video-Token": tokenInput.value.trim(),
+          "X-Long-Video-Token": getAccessToken(),
           ...(options.headers || {})
         }
       });
@@ -149,7 +157,11 @@
       }
       const result = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(result && result.error ? result.error : "تعذر تنفيذ الطلب.");
+        const detail = result && typeof result.error === "string" ? result.error.trim() : "";
+        throw new Error(detail || `أعاد الخادم استجابة غير متوقعة (HTTP ${response.status}). تحقق من إعدادات الخادم.`);
+      }
+      if (!result || typeof result !== "object" || Array.isArray(result)) {
+        throw new Error(`أعاد الخادم استجابة غير صالحة (HTTP ${response.status}).`);
       }
       return result;
     }
