@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>استوديو الفيديو الطويل بالذكاء الاصطناعي</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Cairo", sans-serif;
+      background: #0b0d12;
+      color: #f3f4f6;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; padding: 24px; }
+    main { max-width: 900px; margin: 0 auto; }
+    .card { padding: clamp(18px, 4vw, 32px); border: 1px solid #29303d; border-radius: 22px; background: #13161f; }
+    h1 { margin-top: 0; font-size: clamp(1.35rem, 3vw, 2rem); }
+    h2 { font-size: 1.1rem; }
+    p, label { line-height: 1.8; }
+    .muted { color: #a1a1aa; font-size: .9rem; }
+    form, .field { display: grid; gap: 12px; }
+    .field { margin-top: 16px; }
+    input, textarea, button {
+      width: 100%;
+      border: 1px solid #3f4653;
+      border-radius: 10px;
+      padding: 11px 13px;
+      background: #0b0d12;
+      color: #f3f4f6;
+      font: inherit;
+    }
+    textarea { min-height: 130px; resize: vertical; }
+    button { border: 0; background: #dc3545; color: #fff; font-weight: 700; cursor: pointer; }
+    button.secondary { border: 1px solid #3f4653; background: #202633; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .actions button { flex: 1 1 180px; }
+    .status { min-height: 1.8em; margin: 16px 0 0; color: #67e8f9; }
+    .status.error { color: #fca5a5; }
+    .project { display: none; margin-top: 24px; padding-top: 20px; border-top: 1px solid #29303d; }
+    .project.visible { display: block; }
+    .progress { font-weight: 700; }
+    .scene { margin-top: 10px; padding: 12px; border: 1px solid #29303d; border-radius: 10px; background: #0e1118; }
+    .scene p { margin: 6px 0; font-size: .88rem; }
+    a { color: #67e8f9; }
+    @media (max-width: 540px) { body { padding: 12px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>استوديو إنتاج الفيديو الطويل</h1>
+      <p class="muted">خط إنتاج متدرج: خطة Gemini، تعليق Google Cloud TTS، مقاطع fal متتابعة، وحفظ تلقائي للحالة وتجميع MP4 عبر FFmpeg.</p>
+
+      <p class="muted">المدة النهائية تقريبية وقد تزيد إذا طال التعليق الصوتي؛ يوقف النظام إرسال مشاهد إضافية ويطلب موافقة جديدة قبل تجاوز سقف تكلفة الفيديو المؤكد. استئناف مشروع لا يعيد توليد المشاهد المكتملة.</p>
+
+      <div class="field">
+        <label for="accessToken">رمز دخول صاحب الموقع</label>
+        <input id="accessToken" type="password" autocomplete="current-password" maxlength="256" placeholder="أدخل LONG_VIDEO_ACCESS_TOKEN الذي أعددته محلياً" />
+        <span class="muted">يُحفظ الرمز في جلسة هذا المتصفح فقط. لا تشاركه مع الآخرين.</span>
+      </div>
+
+      <form id="projectForm">
+        <div class="field">
+          <label for="prompt">وصف الفيلم أو الموضوع</label>
+          <textarea id="prompt" maxlength="2000" required placeholder="مثال: فيلم وثائقي عربي عن استكشاف المريخ، من التخطيط للرحلة إلى البحث عن آثار الحياة..."></textarea>
+        </div>
+        <div class="field">
+          <label for="targetMinutes">المدة المستهدفة بالدقائق (12–30)</label>
+          <input id="targetMinutes" type="number" min="12" max="30" step="1" value="12" required />
+        </div>
+        <div class="actions">
+          <button id="planButton" type="submit">إنشاء خطة المشاهد</button>
+        </div>
+      </form>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <div id="project" class="project" aria-live="polite">
+        <h2 id="projectTitle"></h2>
+        <p id="projectProgress" class="progress"></p>
+        <p id="projectSummary" class="muted"></p>
+        <div id="scenePreview"></div>
+        <div class="actions">
+          <button id="generateButton" type="button" hidden>توليد / استئناف الفيديو</button>
+          <button id="downloadButton" type="button" class="secondary" hidden>تنزيل الفيديو النهائي</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById("projectForm");
+    const tokenInput = document.getElementById("accessToken");
+    const promptInput = document.getElementById("prompt");
+    const minutesInput = document.getElementById("targetMinutes");
+    const statusElement = document.getElementById("status");
+    const projectElement = document.getElementById("project");
+    const planButton = document.getElementById("planButton");
+    const generateButton = document.getElementById("generateButton");
+    const downloadButton = document.getElementById("downloadButton");
+    let activeProject = null;
+    let currentProject = null;
+    let pollTimer = null;
+
+    try {
+      tokenInput.value = sessionStorage.getItem("longVideoAccessToken") || "";
+      activeProject = sessionStorage.getItem("longVideoProjectId");
+    } catch {
+      statusElement.textContent = "تعذر الوصول إلى تخزين الجلسة؛ أدخل الرمز مجدداً بعد تحديث الصفحة.";
+      statusElement.classList.add("error");
+    }
+
+    tokenInput.addEventListener("change", () => {
+      try {
+        sessionStorage.setItem("longVideoAccessToken", tokenInput.value.trim());
+      } catch {
+        setStatus("تعذر حفظ رمز الدخول لهذه الجلسة؛ سيبقى مستخدماً حتى إغلاق الصفحة.", true);
+      }
+      if (activeProject) refreshProject();
+    });
+
+    function setStatus(message, isError = false) {
+      statusElement.textContent = message;
+      statusElement.classList.toggle("error", isError);
+    }
+
+    async function apiRequest(path, options = {}) {
+      const { download = false, ...fetchOptions } = options;
+      const response = await fetch(path, {
+        ...fetchOptions,
+        headers: {
+          "X-Long-Video-Token": tokenInput.value.trim(),
+          ...(options.headers || {})
+        }
+      });
+      if (download) {
+        if (!response.ok) {
+          const error = await response.json().catch(() => null);
+          throw new Error(error && error.error ? error.error : "تعذر تنزيل الفيديو.");
+        }
+        return response.blob();
+      }
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(result && result.error ? result.error : "تعذر تنفيذ الطلب.");
+      }
+      return result;
+    }
+
+    function stopPolling() {
+      if (pollTimer) window.clearTimeout(pollTimer);
+      pollTimer = null;
+    }
+
+    function appendText(parent, tag, text, className = "") {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      if (className) element.className = className;
+      parent.appendChild(element);
+      return element;
+    }
+
+    function renderProject(project) {
+      currentProject = project;
+      activeProject = project.projectId;
+      planButton.disabled = ["planning", "generating"].includes(project.status)
+        || (project.planComplete && ["ready", "interrupted", "needs_cost_confirmation"].includes(project.status));
+      projectElement.classList.add("visible");
+      document.getElementById("projectTitle").textContent = project.title || "مشروع فيديو طويل";
+      document.getElementById("projectProgress").textContent = project.progress || project.status;
+      const summary = project.sceneCount
+        ? `الحالة: ${project.status} · ${project.completedScenes} من ${project.sceneCount} مشهداً مكتملاً`
+        : `الحالة: ${project.status}`;
+      document.getElementById("projectSummary").textContent = project.error
+        ? `${summary} · ${project.error}`
+        : summary;
+
+      const preview = document.getElementById("scenePreview");
+      preview.replaceChildren();
+      (project.previewScenes || []).forEach((scene) => {
+        const card = document.createElement("article");
+        card.className = "scene";
+        appendText(card, "strong", `المشهد ${scene.scene_id} · الفصل ${scene.chapter_id} · ${scene.status}`);
+        appendText(card, "p", `الوصف البصري: ${scene.visual_prompt}`);
+        appendText(card, "p", `التعليق: ${scene.narration_text}`);
+        preview.appendChild(card);
+      });
+
+      const resumable = ["ready", "failed", "interrupted", "needs_cost_confirmation"].includes(project.status)
+        && project.sceneCount > 0 && project.planComplete;
+      generateButton.hidden = !resumable;
+      generateButton.textContent = ["failed", "interrupted", "needs_cost_confirmation"].includes(project.status)
+        ? "استئناف المشاهد غير المكتملة"
+        : "توليد الفيديو";
+      downloadButton.hidden = !project.finalVideoAvailable;
+    }
+
+    async function refreshProject() {
+      if (!activeProject) return;
+      try {
+        const result = await apiRequest(`/api/long-video/projects/${encodeURIComponent(activeProject)}`);
+        renderProject(result);
+        if (["planning", "generating"].includes(result.status)) {
+          pollTimer = window.setTimeout(refreshProject, 4000);
+        } else {
+          stopPolling();
+          setStatus(result.status === "completed" ? "اكتمل المشروع." : result.error || result.progress || "");
+        }
+      } catch (error) {
+        stopPolling();
+        setStatus(error instanceof Error ? error.message : "تعذر تحديث حالة المشروع.", true);
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const prompt = promptInput.value.trim();
+      const targetMinutes = Number(minutesInput.value);
+      if (planButton.disabled) return;
+      if (!tokenInput.value.trim()) {
+        setStatus("أدخلي رمز الدخول أولاً.", true);
+        tokenInput.focus();
+        return;
+      }
+      if (!prompt || prompt.length > 2000 || !Number.isInteger(targetMinutes) || targetMinutes < 12 || targetMinutes > 30) {
+        setStatus("تحققي من الوصف والمدة؛ الحد المسموح 12–30 دقيقة.", true);
+        return;
+      }
+      if (!window.confirm("سيُرسل الوصف إلى Gemini لإنشاء خطة المشاهد، وقد تُحتسب رسوم استخدام API. متابعة؟")) return;
+      planButton.disabled = true;
+      setStatus("جارٍ إنشاء المشروع وخطة المشاهد...");
+      try {
+        const project = await apiRequest("/api/long-video/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, targetMinutes })
+        });
+        activeProject = project.projectId;
+        try {
+          sessionStorage.setItem("longVideoProjectId", activeProject);
+        } catch {
+          setStatus("تعذر حفظ رقم المشروع في الجلسة؛ أبقي هذه الصفحة مفتوحة.", true);
+        }
+        renderProject(project);
+        stopPolling();
+        pollTimer = window.setTimeout(refreshProject, 1000);
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "تعذر إنشاء المشروع.", true);
+      } finally {
+        planButton.disabled = Boolean(
+          currentProject && (
+            ["planning", "generating"].includes(currentProject.status)
+            || (currentProject.planComplete && ["ready", "interrupted", "needs_cost_confirmation"].includes(currentProject.status))
+          )
+        );
+      }
+    });
+
+    generateButton.addEventListener("click", async () => {
+      if (!activeProject || !currentProject) return;
+      const amount = Number(currentProject.requiredCostUSD);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        setStatus("تعذر حساب الحد المالي للمشروع. حدّث حالة المشروع وحاول مجدداً.", true);
+        return;
+      }
+      const approved = amount.toFixed(2);
+      if (!window.confirm(
+        `سيبدأ إرسال مشاهد إلى fal بسعر 480p. الحد الأقصى المقدر للفيديو ${approved} دولار، إضافة إلى رسوم Google TTS. قد تختلف التكلفة الفعلية. هل توافقين على بدء التوليد المدفوع؟`
+      )) return;
+      generateButton.disabled = true;
+      setStatus("جارٍ التحقق من إعدادات fal وGoogle TTS وFFmpeg...");
+      try {
+        const action = currentProject.status === "ready" ? "generate" : "resume";
+        const result = await apiRequest(`/api/long-video/projects/${encodeURIComponent(activeProject)}/${action}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirmed: true, approvedMaxUSD: Number(approved) })
+        });
+        renderProject(result);
+        stopPolling();
+        pollTimer = window.setTimeout(refreshProject, 1500);
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "تعذر بدء التوليد.", true);
+      } finally {
+        generateButton.disabled = false;
+      }
+    });
+
+    downloadButton.addEventListener("click", async () => {
+      if (!activeProject) return;
+      downloadButton.disabled = true;
+      try {
+        const blob = await apiRequest(
+          `/api/long-video/projects/${encodeURIComponent(activeProject)}/download`,
+          { download: true }
+        );
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `long-video-${activeProject}.mp4`;
+        link.click();
+        URL.revokeObjectURL(url);
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "تعذر تنزيل الفيديو.", true);
+      } finally {
+        downloadButton.disabled = false;
+      }
+    });
+
+    if (activeProject && tokenInput.value) refreshProject();
+  </script>
+</body>
+</html>
