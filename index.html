@@ -8,7 +8,10 @@
   <meta name="theme-color" content="#090b10" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="site-navigation.css" />
+  <script src="channel-data.js"></script>
   <script src="api-config.js"></script>
+  <script defer src="site-navigation.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
@@ -1224,26 +1227,85 @@
         transition-duration: 0.01ms !important;
       }
     }
+
+    .home-page section.section-block {
+      display: none !important;
+    }
+
+    .home-page .nav-links {
+      display: none;
+    }
+
+    .site-directory {
+      max-width: 1240px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 8px 24px 48px;
+    }
+
+    .site-directory h2 {
+      margin-bottom: 18px;
+      font-size: 1.5rem;
+    }
+
+    .directory-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+      gap: 14px;
+    }
+
+    .directory-card {
+      display: grid;
+      align-content: start;
+      min-height: 132px;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      transition: transform var(--transition), border-color var(--transition), background var(--transition);
+    }
+
+    .directory-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(239, 68, 68, 0.5);
+      background: var(--bg-card-hover);
+    }
+
+    .directory-card strong {
+      margin-bottom: 6px;
+      font-size: 1rem;
+    }
+
+    .directory-card span {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    @media (max-width: 520px) {
+      .site-directory {
+        padding: 8px 16px 36px;
+      }
+    }
   </style>
 </head>
-<body>
+<body class="home-page">
   <header>
     <div class="container nav-inner">
-      <a href="#" class="brand">
+      <a href="index.html" class="brand">
         <span class="brand-badge" id="brandBadge">ق</span>
         <span id="headerChannelName">اسم القناة</span>
       </a>
 
       <nav class="nav-links" aria-label="أقسام الموقع">
-        <a href="#videos">المقاطع</a>
-        <a href="#youtube-analyzer">محلل القناة</a>
-        <a href="#ai-assistant">تطوير القناة</a>
-        <a href="#voice-text-converter">الصوت والنص</a>
-        <a href="#long-video-studio">فيديو طويل بالذكاء الاصطناعي</a>
-        <a href="#capcut-editor">محرر الفيديو</a>
-        <a href="#video-studio">استوديو الفيديو</a>
-        <a href="#schedule">مواعيد النشر</a>
-        <a href="#links">روابط القناة</a>
+        <a href="videos.html">المقاطع</a>
+        <a href="youtube-analyzer.html">محلل القناة</a>
+        <a href="ai-assistant.html">تطوير القناة</a>
+        <a href="voice-text-converter.html">الصوت والنص</a>
+        <a href="long-video-studio.html">فيديو طويل بالذكاء الاصطناعي</a>
+        <a href="capcut-editor.html">محرر الفيديو</a>
+        <a href="video-studio.html">استوديو الفيديو</a>
+        <a href="schedule.html">مواعيد النشر</a>
+        <a href="channel-links.html">روابط القناة</a>
       </nav>
 
       <div class="nav-actions">
@@ -1262,8 +1324,8 @@
           تصفح أحدث الحلقات، شاهد المقاطع مباشرة داخل الموقع، وشارك رابط القناة أو رمز QR بسهولة.
         </p>
         <div class="hero-buttons">
-          <a href="#videos" class="btn btn-primary">استكشف المقاطع</a>
-          <a href="#ai-assistant" class="btn btn-secondary">مساعد تطوير القناة</a>
+          <a href="videos.html" class="btn btn-primary">استكشف المقاطع</a>
+          <a href="ai-assistant.html" class="btn btn-secondary">مساعد تطوير القناة</a>
           <button id="heroShareBtn" type="button" class="btn btn-secondary">شارك الموقع</button>
         </div>
       </div>
@@ -1286,6 +1348,21 @@
           <div class="stat-title">مقاطعك في مكان واحد</div>
         </div>
       </aside>
+    </section>
+
+    <section class="site-directory" aria-label="أقسام الموقع">
+      <h2>أقسام الموقع</h2>
+      <div class="directory-grid">
+        <a class="directory-card" href="videos.html"><strong>المقاطع</strong><span>تصفح المقاطع وأدر روابطها.</span></a>
+        <a class="directory-card" href="youtube-analyzer.html"><strong>محلل القناة</strong><span>حلّل البيانات العامة لقناة YouTube.</span></a>
+        <a class="directory-card" href="ai-assistant.html"><strong>مساعد تطوير القناة</strong><span>قارن إجابات نماذج الذكاء الاصطناعي.</span></a>
+        <a class="directory-card" href="voice-text-converter.html"><strong>الصوت والنص</strong><span>حوّل النص إلى صوت أو الكلام إلى نص.</span></a>
+        <a class="directory-card" href="schedule.html"><strong>مواعيد النشر</strong><span>اعرف مواعيد نشر محتوى القناة.</span></a>
+        <a class="directory-card" href="channel-links.html"><strong>روابط القناة</strong><span>انتقل إلى الحسابات والروابط الرسمية.</span></a>
+        <a class="directory-card" href="long-video-studio.html"><strong>استوديو الفيديو الطويل</strong><span>خطط إنتاج فيديو طويل بالذكاء الاصطناعي.</span></a>
+        <a class="directory-card" href="capcut-editor.html"><strong>محرر الفيديو</strong><span>حرر المقاطع وأضف الصوت والنصوص.</span></a>
+        <a class="directory-card" href="video-studio.html"><strong>استوديو معالجة الفيديو</strong><span>اضبط مظهر الفيديو واحفظ الإطار الناتج.</span></a>
+      </div>
     </section>
 
     <section id="videos" class="container section-block">
@@ -1603,37 +1680,7 @@
   </script>
 
   <script>
-    /**
-     * عدّل هذا الكائن لعرض اسم القناة وروابطها ومقاطعها الحقيقية.
-     */
-    const CHANNEL_DATA = {
-      // 1) هوية القناة والواجهة الرئيسية
-      name: "أبو عزام 101",
-      badgeLetter: "أ",
-      pill: "الموقع الرسمي · أبو عزام 101",
-      heroTitle: "قناتك ومقاطعك، في مكان واحد.",
-      heroSubtitle: "تابع قناة أبو عزام 101 على YouTube، واستكشف المقاطع وشارك الموقع بسهولة.",
-      channelUrl: "https://www.youtube.com/@%D8%A7%D8%A8%D9%88%D8%B9%D8%B2%D8%A7%D9%85_101",
-
-      // 2) مزايا الموقع الظاهرة في البطاقات الأربع
-      stats: {
-        subscribers: "YT",
-        videos: "QR",
-        frequency: "AI",
-        quality: "▶"
-      },
-
-      // أضف المقاطع الحقيقية من إدارة المقاطع.
-      videos: [],
-
-      // أضف أيام النشر عند توفر جدول فعلي.
-      schedule: [],
-
-      // 5) روابط القناة وحساباتها؛ primary يميز الرابط الرئيسي بصرياً.
-      links: [
-        { label: "زيارة قناة أبو عزام 101 على YouTube", url: "https://www.youtube.com/@%D8%A7%D8%A8%D9%88%D8%B9%D8%B2%D8%A7%D9%85_101", primary: true }
-      ]
-    };
+    const CHANNEL_DATA = window.CHANNEL_DATA;
 
     (function initChannelSite() {
       let selectedCategory = "all";
