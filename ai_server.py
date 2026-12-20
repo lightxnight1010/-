@@ -28,6 +28,7 @@ LOCAL_ENV_VARIABLES = {
     "ANTHROPIC_MODEL",
     "APP_HOST",
     "APP_PORT",
+    "APP_ALLOWED_ORIGINS",
     "FAL_KEY",
     "LONG_VIDEO_ACCESS_TOKEN",
     "LONG_VIDEO_WORK_DIR",
@@ -485,23 +486,33 @@ def build_channel_context(channel):
 
 
 class ChannelAIHandler(BaseHTTPRequestHandler):
+    def send_cors_headers(self):
+        origin = self.headers.get("Origin")
+        if origin and self.trusted_origin():
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+
     def send_json(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_cors_headers()
         self.end_headers()
         self.wfile.write(body)
 
-    def serve_page(self, filename):
+    def serve_asset(self, filename, content_type):
         content = (ROOT / filename).read_bytes()
         self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(content)
+
+    def serve_page(self, filename):
+        self.serve_asset(filename, "text/html; charset=utf-8")
 
     def read_json_payload(self):
         if self.headers.get_content_type() != "application/json":
@@ -544,7 +555,19 @@ class ChannelAIHandler(BaseHTTPRequestHandler):
     def trusted_origin(self):
         origin = self.headers.get("Origin")
         host = self.headers.get("Host")
-        return bool(origin and host and origin in (f"http://{host}", f"https://{host}"))
+        configured_origins = {
+            value.strip().rstrip("/").casefold()
+            for value in os.environ.get("APP_ALLOWED_ORIGINS", "").split(",")
+            if value.strip()
+        }
+        same_origin = {f"http://{host}", f"https://{host}"} if host else set()
+        return bool(
+            origin
+            and (
+                origin.casefold() in {value.casefold() for value in same_origin}
+                or origin.rstrip("/").casefold() in configured_origins
+            )
+        )
 
     def authorize_long_video(self):
         expected = os.environ.get("LONG_VIDEO_ACCESS_TOKEN", "").strip()
@@ -598,6 +621,7 @@ class ChannelAIHandler(BaseHTTPRequestHandler):
                 f'attachment; filename="long-video-{video_path.parent.name}.mp4"',
             )
             self.send_header("Cache-Control", "no-store")
+            self.send_cors_headers()
             self.end_headers()
             while chunk := video_file.read(1024 * 1024):
                 self.wfile.write(chunk)
@@ -644,6 +668,38 @@ class ChannelAIHandler(BaseHTTPRequestHandler):
             return
         self.send_json(202, project)
 
+    def do_OPTIONS(self):
+        path = urlsplit(self.path).path
+        if not path.startswith("/api/"):
+            self.send_json(404, {"error": "المسار المطلوب غير موجود."})
+            return
+        if not self.trusted_origin():
+            self.send_json(403, {"error": "تم رفض الطلب بسبب مصدر غير موثوق."})
+            return
+
+        requested_method = self.headers.get("Access-Control-Request-Method", "").upper()
+        if requested_method not in ("GET", "POST"):
+            self.send_json(405, {"error": "طريقة الطلب غير مسموحة."})
+            return
+
+        requested_headers = {
+            value.strip().casefold()
+            for value in self.headers.get("Access-Control-Request-Headers", "").split(",")
+            if value.strip()
+        }
+        allowed_headers = {"content-type", "x-long-video-token"}
+        if not requested_headers.issubset(allowed_headers):
+            self.send_json(403, {"error": "ترويسة الطلب غير مسموحة."})
+            return
+
+        self.send_response(204)
+        self.send_cors_headers()
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Long-Video-Token")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self):
         path = urlsplit(self.path).path
         if path.startswith("/api/long-video/projects/"):
@@ -678,6 +734,8 @@ class ChannelAIHandler(BaseHTTPRequestHandler):
             self.serve_page("voice-text-converter.html")
         elif path == "/long-video-studio.html":
             self.serve_page("long-video-studio.html")
+        elif path == "/api-config.js":
+            self.serve_asset("api-config.js", "text/javascript; charset=utf-8")
         else:
             self.send_json(404, {"error": "المسار المطلوب غير موجود."})
 
@@ -834,7 +892,7 @@ def main():
     prompt_for_api_keys()
     get_long_video_manager()
     host = os.environ.get("APP_HOST", "0.0.0.0")
-    port = int(os.environ.get("APP_PORT", "4173"))
+    port = int(os.environ.get("APP_PORT", os.environ.get("PORT", "4173")))
     server = ThreadingHTTPServer((host, port), ChannelAIHandler)
     server.daemon_threads = True
     if host == "0.0.0.0":
