@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import io
@@ -205,6 +206,23 @@ class LongVideoAccessTests(unittest.TestCase):
             server.server_close()
             thread.join(timeout=5)
 
+    def test_api_config_asset_is_served_as_javascript(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), ai_server.ChannelAIHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urlopen(
+                f"http://127.0.0.1:{server.server_port}/api-config.js",
+                timeout=5,
+            ) as response:
+                self.assertEqual(response.status, 200)
+                self.assertIn("javascript", response.headers.get("Content-Type", ""))
+                self.assertIn(b"SITE_API_BASE_URL", response.read())
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
     def test_long_video_creation_rejects_cross_origin_requests(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), ai_server.ChannelAIHandler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -224,6 +242,77 @@ class LongVideoAccessTests(unittest.TestCase):
                 with self.assertRaises(HTTPError) as error:
                     urlopen(request, timeout=5)
                 self.assertEqual(error.exception.code, 403)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
+    def test_allowed_frontend_origin_passes_cors_preflight(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), ai_server.ChannelAIHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with patch.dict(os.environ, {"APP_ALLOWED_ORIGINS": "https://abu3zam.vercel.app"}):
+                request = Request(
+                    f"http://127.0.0.1:{server.server_port}/api/long-video/projects",
+                    headers={
+                        "Origin": "https://abu3zam.vercel.app",
+                        "Access-Control-Request-Method": "POST",
+                        "Access-Control-Request-Headers": "content-type,x-long-video-token",
+                    },
+                    method="OPTIONS",
+                )
+                with urlopen(request, timeout=5) as response:
+                    self.assertEqual(response.status, 204)
+                    self.assertEqual(
+                        response.headers.get("Access-Control-Allow-Origin"),
+                        "https://abu3zam.vercel.app",
+                    )
+                    self.assertIn(
+                        "X-Long-Video-Token",
+                        response.headers.get("Access-Control-Allow-Headers", ""),
+                    )
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
+    def test_allowed_frontend_origin_reaches_project_handler(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), ai_server.ChannelAIHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        token = "test-only-token-" + "x" * 32
+        try:
+            with (
+                patch.dict(
+                    os.environ,
+                    {
+                        "APP_ALLOWED_ORIGINS": "https://abu3zam.vercel.app",
+                        "LONG_VIDEO_ACCESS_TOKEN": token,
+                        "GEMINI_API_KEY": "",
+                    },
+                ),
+                patch("ai_server.get_long_video_manager", return_value=object()),
+            ):
+                request = Request(
+                    f"http://127.0.0.1:{server.server_port}/api/long-video/projects",
+                    data=b'{"prompt":"test","targetMinutes":12}',
+                    headers={
+                        "Content-Type": "application/json",
+                        "Origin": "https://abu3zam.vercel.app",
+                        "X-Long-Video-Token": token,
+                    },
+                    method="POST",
+                )
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(request, timeout=5)
+                self.assertEqual(error.exception.code, 503)
+                self.assertEqual(
+                    error.exception.headers.get("Access-Control-Allow-Origin"),
+                    "https://abu3zam.vercel.app",
+                )
+                payload = json.loads(error.exception.read().decode("utf-8"))
+                self.assertIn("GEMINI_API_KEY", payload["error"])
         finally:
             server.shutdown()
             server.server_close()
