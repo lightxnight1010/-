@@ -83,6 +83,59 @@ button {
   margin-bottom: 18px;
 }
 
+.page-heading .page-toolbar {
+  align-items: center;
+}
+
+.page-heading .page-toolbar h1 {
+  margin-bottom: 8px;
+}
+
+.weekly-schedule-editor {
+  margin-bottom: 22px;
+}
+
+.weekly-schedule-editor h2 {
+  margin: 0 0 4px;
+}
+
+.schedule-table-wrap {
+  margin-top: 16px;
+  overflow-x: auto;
+}
+
+.schedule-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+}
+
+.schedule-table th,
+.schedule-table td {
+  padding: 9px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: right;
+}
+
+.schedule-table th {
+  color: #a7b0c2;
+  font-size: 0.9rem;
+}
+
+.schedule-table td:first-child {
+  width: 140px;
+  font-weight: 700;
+}
+
+.schedule-table .page-input {
+  min-width: 280px;
+}
+
+.weekly-schedule-editor .page-form-actions {
+  justify-content: flex-start;
+  margin-top: 16px;
+}
+
 .page-input,
 .page-select,
 .page-textarea {
