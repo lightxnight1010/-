@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="مقاطع قناة أبو عزام 101 في صفحة مستقلة.">
+  <title>المقاطع | أبو عزام 101</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="site-pages.css">
+  <link rel="stylesheet" href="site-navigation.css">
+  <script src="channel-data.js"></script>
+  <script defer src="site-navigation.js"></script>
+  <script defer src="videos-page.js"></script>
+</head>
+<body>
+  <main class="page-shell">
+    <header class="page-heading">
+      <h1>مقاطع القناة</h1>
+      <p>تصفح المقاطع وابحث عنها أو أدرج روابطك. التغييرات التي تضيفها تُحفظ في هذا المتصفح.</p>
+    </header>
+
+    <section class="page-card" aria-label="إدارة المقاطع">
+      <div class="page-toolbar">
+        <input id="videoSearch" class="page-input" type="search" placeholder="ابحث عن مقطع..." aria-label="ابحث عن مقطع">
+        <div class="page-actions">
+          <select id="categoryFilter" class="page-select" aria-label="تصفية حسب التصنيف">
+            <option value="all">كل التصنيفات</option>
+            <option value="سلاسل">سلاسل</option>
+            <option value="تحديات">تحديات</option>
+            <option value="ملخصات">ملخصات</option>
+          </select>
+          <button id="manageVideosBtn" class="page-button secondary" type="button">إدارة المقاطع</button>
+        </div>
+      </div>
+
+      <p class="page-status" id="videoStatus" role="status" aria-live="polite"></p>
+      <form id="videoForm" class="page-form" hidden>
+        <input id="videoId" type="hidden">
+        <label>اسم المقطع
+          <input id="videoTitle" class="page-input" type="text" maxlength="160" required>
+        </label>
+        <label>رابط الفيديو
+          <input id="videoUrl" class="page-input" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=..." required>
+        </label>
+        <label>التصنيف
+          <select id="videoCategory" class="page-select">
+            <option value="سلاسل">سلاسل</option>
+            <option value="تحديات">تحديات</option>
+            <option value="ملخصات">ملخصات</option>
+          </select>
+        </label>
+        <label>المدة (اختياري)
+          <input id="videoDuration" class="page-input" type="text" maxlength="20" placeholder="12:30">
+        </label>
+        <label class="wide">وصف المقطع (اختياري)
+          <textarea id="videoDescription" class="page-textarea" rows="2" maxlength="500"></textarea>
+        </label>
+        <div class="page-form-actions wide">
+          <button class="page-button" type="submit">حفظ المقطع</button>
+          <button id="cancelVideoEdit" class="page-button secondary" type="button">إلغاء</button>
+        </div>
+      </form>
+
+      <div id="videosGrid" class="page-grid"></div>
+      <div id="emptyVideos" class="page-empty" hidden>
+        لا توجد مقاطع بعد. افتح «إدارة المقاطع» لإضافة أول رابط.
+      </div>
+    </section>
+  </main>
+</body>
+</html>
