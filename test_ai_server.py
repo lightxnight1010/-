@@ -1,8 +1,14 @@
 import os
 from pathlib import Path
+import io
+from contextlib import redirect_stdout
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from http.server import ThreadingHTTPServer
 
 import ai_server
 
@@ -33,6 +39,22 @@ class LocalEnvFileTests(unittest.TestCase):
 
             with self.assertRaisesRegex(ValueError, r"\.env:1"):
                 ai_server.load_local_env_file(env_path)
+
+    def test_warns_and_ignores_placeholder_provider_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            env_path = Path(directory) / ".env"
+            env_path.write_text(
+                "VIDEO_API_BASE_URL=https://example.invalid\n"
+                "VIDEO_API_KEY=placeholder\n",
+                encoding="utf-8",
+            )
+            output = io.StringIO()
+            with patch.dict(os.environ, {}, clear=True), redirect_stdout(output):
+                ai_server.load_local_env_file(env_path)
+
+            self.assertNotIn("VIDEO_API_BASE_URL", os.environ)
+            self.assertNotIn("VIDEO_API_KEY", os.environ)
+            self.assertIn("VIDEO_API_BASE_URL is not used", output.getvalue())
 
 
 class YouTubeChannelDataTests(unittest.TestCase):
@@ -163,6 +185,49 @@ class AIProviderTests(unittest.TestCase):
         self.assertEqual(responses[0]["reply"], "Gemini reply")
         self.assertEqual(responses[1]["error"], "OpenAI unavailable")
         self.assertEqual(responses[2]["reply"], "Claude reply")
+
+
+class LongVideoAccessTests(unittest.TestCase):
+    def test_long_video_status_requires_owner_token(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), ai_server.ChannelAIHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with patch.dict(os.environ, {"LONG_VIDEO_ACCESS_TOKEN": "test-only-token-" + "x" * 32}):
+                request = Request(
+                    f"http://127.0.0.1:{server.server_port}/api/long-video/projects/not-a-project"
+                )
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(request, timeout=5)
+                self.assertEqual(error.exception.code, 401)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
+    def test_long_video_creation_rejects_cross_origin_requests(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), ai_server.ChannelAIHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with patch.dict(os.environ, {"LONG_VIDEO_ACCESS_TOKEN": "test-only-token-" + "x" * 32}):
+                request = Request(
+                    f"http://127.0.0.1:{server.server_port}/api/long-video/projects",
+                    data=b'{"prompt":"test","targetMinutes":12}',
+                    headers={
+                        "Content-Type": "application/json",
+                        "Origin": "https://evil.example",
+                        "X-Long-Video-Token": "test-only-token-" + "x" * 32,
+                    },
+                    method="POST",
+                )
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(request, timeout=5)
+                self.assertEqual(error.exception.code, 403)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
 
 
 if __name__ == "__main__":
