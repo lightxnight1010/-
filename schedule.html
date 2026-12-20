@@ -17,9 +17,33 @@
 <body>
   <main class="page-shell">
     <header class="page-heading">
-      <h1>مواعيد النشر</h1>
-      <p>تابع جدول نشر المحتوى في قناة <span id="channelName">القناة</span>.</p>
+      <div class="page-toolbar">
+        <div>
+          <h1>مواعيد النشر</h1>
+          <p>تابع جدول نشر المحتوى في قناة <span id="channelName">القناة</span>.</p>
+        </div>
+        <button id="toggleWeeklySchedule" class="page-button" type="button" aria-expanded="false" aria-controls="weeklyScheduleEditor" aria-label="فتح جدول الأسبوع">+</button>
+      </div>
     </header>
+    <section id="weeklyScheduleEditor" class="page-card weekly-schedule-editor" hidden>
+      <h2>جدول الأسبوع</h2>
+      <p class="muted">اكتب موعد النشر أو الملاحظات أمام كل يوم، ثم احفظ التغييرات.</p>
+      <form id="weeklyScheduleForm">
+        <div class="schedule-table-wrap">
+          <table class="schedule-table">
+            <thead>
+              <tr><th scope="col">اليوم</th><th scope="col">الموعد / الملاحظات</th></tr>
+            </thead>
+            <tbody id="weeklyScheduleRows"></tbody>
+          </table>
+        </div>
+        <div class="page-form-actions">
+          <button class="page-button" type="submit">SAVE</button>
+          <button id="closeWeeklySchedule" class="page-button secondary" type="button">إغلاق</button>
+        </div>
+      </form>
+    </section>
+    <p id="scheduleStatus" class="page-status" role="status" aria-live="polite"></p>
     <section id="scheduleGrid" class="page-grid" aria-live="polite"></section>
   </main>
 </body>
