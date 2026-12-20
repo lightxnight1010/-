@@ -7,7 +7,6 @@
     ["الصوت والنص", "voice-text-converter.html", "محوّل الصوت والنص"],
     ["الجدول", "schedule.html", "مواعيد النشر"],
     ["الروابط", "channel-links.html", "روابط القناة"],
-    ["فيديو طويل", "long-video-studio.html", "استوديو الفيديو الطويل"],
     ["المحرر", "capcut-editor.html", "محرر الفيديو"],
     ["المعالجة", "video-studio.html", "استوديو معالجة الفيديو"]
   ];
