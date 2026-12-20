@@ -17,9 +17,31 @@
 <body>
   <main class="page-shell">
     <header class="page-heading">
-      <h1>روابط القناة</h1>
-      <p>الروابط الرسمية لقناة <span id="channelName">أبو عزام 101</span> وحساباتها.</p>
+      <div class="page-toolbar">
+        <div>
+          <h1>روابط القناة</h1>
+          <p>الروابط الرسمية لقناة <span id="channelName">أبو عزام 101</span> وحساباتها.</p>
+        </div>
+        <button id="toggleLinkForm" class="page-button" type="button" aria-expanded="false" aria-controls="linkEditor" aria-label="إضافة رابط جديد">+</button>
+      </div>
     </header>
+    <section id="linkEditor" class="page-card link-editor" hidden>
+      <h2>إضافة رابط للقناة</h2>
+      <p class="muted">تُحفظ الروابط المضافة في هذا المتصفح فقط.</p>
+      <form id="linkForm" class="page-form">
+        <label>اسم الرابط
+          <input id="linkLabel" class="page-input" type="text" maxlength="100" placeholder="مثال: حساب إنستغرام" required>
+        </label>
+        <label>عنوان الرابط
+          <input id="linkUrl" class="page-input" type="url" maxlength="2048" placeholder="https://example.com" required>
+        </label>
+        <div class="page-form-actions wide">
+          <button class="page-button" type="submit">إضافة الرابط</button>
+          <button id="cancelLinkForm" class="page-button secondary" type="button">إلغاء</button>
+        </div>
+      </form>
+    </section>
+    <p id="linksStatus" class="page-status" role="status" aria-live="polite"></p>
     <section id="linksGrid" class="page-list" aria-label="روابط القناة"></section>
   </main>
 </body>
